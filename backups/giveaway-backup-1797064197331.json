@@ -1,0 +1,48 @@
+{
+  "createdAt": "2026-12-12T08:29:57.331Z",
+  "counts": {
+    "giveaways": 1,
+    "giveaway_entries": 0,
+    "giveaway_draws": 0,
+    "giveaway_prize_grants": 0,
+    "giveaway_audit_logs": 0
+  },
+  "data": {
+    "giveaways": [
+      {
+        "id": 1,
+        "slug": "mega-giveaway-2026",
+        "title": "DABERHA AI MEGA GIVEAWAY 2026",
+        "headlineAr": "اربح اشتراك ULTRA مجاناً لمدة 6 أشهر!",
+        "descriptionAr": "المسابقة الرسمية الكبرى لمنصة DABERHA AI لعام 2026 — سحب عشوائي مشفّر وشفاف بالكامل لاختيار فائز واحد يحصل على اشتراك ULTRA الكامل مجاناً لمدة 6 أشهر (180 يوماً) مع تفعيل فوري على حسابه.",
+        "prizeTier": "ultra",
+        "prizeDurationMonths": 6,
+        "prizeDurationDays": 180,
+        "timezone": "Asia/Baghdad",
+        "registrationStartsAt": "2026-12-11T09:00:00.000Z",
+        "registrationEndsAt": "2026-12-17T20:59:59.000Z",
+        "drawScheduledAt": "2026-12-18T17:00:00.000Z",
+        "registrationManuallyClosed": false,
+        "entriesFrozenAt": null,
+        "frozenParticipantsCount": null,
+        "frozenSnapshotHash": null,
+        "status": "scheduled",
+        "drawStartedAt": null,
+        "drawCompletedAt": null,
+        "winnerEntryId": null,
+        "winnerUserId": null,
+        "winnerDisplayName": null,
+        "winnerEntryCode": null,
+        "prizeGrantedAt": null,
+        "prizeSubscriptionId": null,
+        "publicAnnouncementId": null,
+        "createdAt": "2026-12-10T21:23:37.109Z",
+        "updatedAt": "2026-12-10T21:23:37.109Z"
+      }
+    ],
+    "giveaway_entries": [],
+    "giveaway_draws": [],
+    "giveaway_prize_grants": [],
+    "giveaway_audit_logs": []
+  }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="daberha_bg">#06070B</color>
+    <color name="daberha_surface">#0C1222</color>
+    <color name="daberha_border">#1E293B</color>
+    <color name="daberha_sky">#38BDF8</color>
+    <color name="daberha_indigo">#6366F1</color>
+    <color name="daberha_violet">#8B5CF6</color>
+    <color name="daberha_text_primary">#F8FAFC</color>
+    <color name="daberha_text_secondary">#94A3B8</color>
+</resources>

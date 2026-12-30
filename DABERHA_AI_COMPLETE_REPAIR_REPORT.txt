@@ -1,0 +1,118 @@
+================================================================================
+DABERHA AI — COMPLETE CAMERA & SEO 404 REPAIR MASTER REPORT
+================================================================================
+Product:       DABERHA AI – دبرها AI
+Official URL:  https://daberha-ai.ai.studio/
+Scope:         1) Android APK 1.0.4 WebView Camera Permission Fix & Release Prep
+               2) Website Real HTTP 404 / 410 / 301 & Soft 404 SEO Fix
+Publish State: NOT PUBLISHED (No live deploy, no release-manifest edit, no GitHub upload)
+================================================================================
+
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+TASK A — Website HTTP 404 / Soft 404 Fix:
+  STATUS: COMPLETED & VERIFIED (Unit Tests + Build + TypeScript + Real HTTP Dev &
+          Production Servers + Real Browser Desktop & Mobile).
+  - Unknown URLs (including `/seo-checker-missing-3255976b23b4`, unknown `/tools/*`,
+    and unknown `/guides/*`) now return a REAL HTTP 404 status code (not HTTP 200),
+    set `X-Robots-Tag: noindex, nofollow`, set `<meta name="robots" content="noindex, nofollow" />`,
+    omit `<link rel="canonical">`, and render a dedicated DABERHA AI branded 404 page
+    supporting Arabic RTL & English LTR on Desktop and Mobile.
+  - All 38 URLs in `/sitemap.xml` were verified to return HTTP 200.
+  - `/robots.txt` allows crawling so search engines see the real HTTP 404 status.
+  - HTTP 301 Permanent Redirects (`/tools` -> `/discover`, `/apk` -> `/download`,
+    `/qr-scan` -> `/auth/qr-scan`) and HTTP 410 Gone architecture are implemented and tested.
+
+TASK B — Android APK 1.0.4 Camera Permission Fix & Release Preparation:
+  STATUS: CODE FIXED, HARDENED & STATICALLY VERIFIED; APK BINARY COMPILATION,
+          RELEASE SIGNING & PHYSICAL DEVICE TESTING ARE PENDING EXTERNAL TOOLCHAIN.
+  - `AndroidManifest.xml`, `MainActivity.kt`, `WebViewPermissionPolicy.kt`,
+    `strings.xml`, and `WebViewPermissionPolicyTest.kt` implement the complete
+    Android Runtime CAMERA permission + WebView `onPermissionRequest` (`RESOURCE_VIDEO_CAPTURE`
+    ONLY for trusted DABERHA AI HTTPS origin) + permanent-denial App Settings flow.
+  - Version bumped cleanly to `versionName = 1.0.4`, `versionCode = 5` in
+    `android-app/app/build.gradle.kts`, `android-app/scripts/build-verify-release.sh`,
+    and `.github/workflows/build-android-apk.yml` (targeting `DABERHA_AI_1.0.4.apk`),
+    keeping `applicationId = "ai.daberha.android"` and the 1.0.3 signing configuration
+    100% UNCHANGED so 1.0.4 installs as a seamless upgrade over 1.0.3 once built with
+    the 1.0.3 release keystore.
+  - HONEST DISCLOSURE: This Node.js Linux container does NOT have JDK 17 (`java`/`keytool`),
+    Gradle 8.9, Android SDK 35 (`aapt2`/`apksigner`), `adb`, a physical Android device,
+    or the production 1.0.3 `.jks` signing keystore. Therefore, `DABERHA_AI_1.0.4.apk`
+    was NOT compiled or signed in this container, and real-device camera tests have NOT
+    yet been executed on a physical phone.
+
+2. COMPLETE LIST OF MODIFIED / CREATED FILES
+--------------------------------------------------------------------------------
+Website (HTTP 404 / Soft 404 / SEO):
+  - CREATED  src/utils/routeResolution.ts
+  - CREATED  src/utils/routeResolution.test.ts
+  - CREATED  src/components/NotFoundView.tsx
+  - MODIFIED server.ts
+  - MODIFIED src/App.tsx
+  - MODIFIED src/components/Navbar.tsx
+  - MODIFIED src/utils/seoMetaLogic.ts
+  - MODIFIED src/utils/ssrSeoHtml.ts
+
+Android APK 1.0.4 (Camera Permission + Version Bump):
+  - MODIFIED android-app/app/src/main/AndroidManifest.xml
+  - MODIFIED android-app/app/src/main/java/ai/daberha/android/MainActivity.kt
+  - MODIFIED android-app/app/src/main/java/ai/daberha/android/WebViewPermissionPolicy.kt
+  - MODIFIED android-app/app/src/main/res/values/strings.xml
+  - MODIFIED android-app/app/src/test/java/ai/daberha/android/WebViewPermissionPolicyTest.kt
+  - MODIFIED android-app/app/build.gradle.kts
+  - MODIFIED android-app/scripts/build-verify-release.sh
+  - MODIFIED .github/workflows/build-android-apk.yml
+
+Reports Created:
+  - CREATED  DABERHA_ANDROID_1.0.4_CAMERA_RELEASE_REPORT.txt
+  - CREATED  DABERHA_AI_SOFT_404_FIX_REPORT.txt
+  - CREATED  DABERHA_AI_COMPLETE_REPAIR_REPORT.txt
+
+3. PROTECTED ASSETS CONFIRMATION (ZERO DESTRUCTIVE CHANGES)
+--------------------------------------------------------------------------------
+Confirmed untouched:
+  - Database schema, users, subscriptions, plans, chats, and saved files: UNTOUCHED
+  - API keys, Gemini/Groq/NVIDIA/OpenRouter integrations, payment flows:  UNTOUCHED
+  - Google & Email authentication flows:                                  UNTOUCHED
+  - Site design, chat background, button/menu order, Super Agent:         UNTOUCHED
+  - Website Chrome QR camera scanner (`QrCameraScannerView.tsx`):         UNTOUCHED
+  - Android signing key configuration & `server-releases/` folder:        UNTOUCHED
+
+4. CONSOLIDATED VERIFICATION MATRIX (SEPARATED BY LAYER)
+--------------------------------------------------------------------------------
+[WEBSITE TESTS — ALL PASSED]
+  1. Production Vite Build (`compile_applet` / `npm run build`)          -> PASS
+  2. TypeScript Strict Type Check (`lint_applet` / `tsc --noEmit`)       -> PASS (0 errors)
+  3. Unit Tests (`routeResolution.test.ts`, `qrQuickLoginLogic.test.ts`,
+     `chatUiLayoutLogic.test.ts`)                                        -> PASS (16/16)
+  4. Real HTTP Status Suite — Dev Server (port 3000)                     -> PASS (38/38, incl. 38/38 sitemap URLs)
+  5. Real HTTP Status Suite — Production Build Server (`NODE_ENV=production`) -> PASS (21/21, incl. GET & HEAD 404)
+  6. Real Browser Verification (Playwright Chromium Desktop 1440x900)    -> PASS (HTTP 404, custom 404 UI, Back-to-Home, /auth/qr-scan 200, 0 errors)
+  7. Real Browser Verification (Playwright Chromium Mobile 390x844)      -> PASS (HTTP 404, RTL layout, 0 horizontal overflow)
+
+[ANDROID TESTS — STATIC PASSED / BINARY & DEVICE PENDING EXTERNAL HOST]
+  1. XML Manifest & Resource Validation (4 XML files)                    -> PASS
+  2. Kotlin String-Aware Delimiter & Security Audit (4 .kt files)        -> PASS (0 @JavascriptInterface, 0 SSL bypass)
+  3. Gradle 1.0.4 / versionCode 5 / Untouched Signing Config Check       -> PASS
+  4. Gradle Kotlin Unit Tests (`testDebugUnitTest` / `testReleaseUnitTest`) -> PENDING (JDK 17 & Gradle missing in container)
+  5. Signed Release APK Build (`DABERHA_AI_1.0.4.apk` + SHA-256)         -> PENDING (JDK 17, Android SDK 35 & 1.0.3 keystore missing in container)
+  6. Physical Android Device Camera & Upgrade-Over-1.0.3 Testing         -> PENDING (No physical Android device / adb in container)
+
+5. REQUIRED NEXT STEPS FOR USER BEFORE PUBLISHING
+--------------------------------------------------------------------------------
+1. Website:
+   - Review `DABERHA_AI_SOFT_404_FIX_REPORT.txt` and deploy the updated website
+     to Cloud Run when ready.
+   - After deployment, run:
+       curl -I https://daberha-ai.ai.studio/seo-checker-missing-3255976b23b4
+     and confirm `HTTP/2 404` + `x-robots-tag: noindex, nofollow`.
+2. Android APK 1.0.4:
+   - Trigger `.github/workflows/build-android-apk.yml` (inputs: `1.0.4`, `5`,
+     `release_and_debug`) OR run `bash android-app/scripts/build-verify-release.sh`
+     on a machine with JDK 17, Gradle 8.9+, Android SDK 35, and the 1.0.3 release keystore.
+   - Verify the output `DABERHA_AI_1.0.4.apk` certificate SHA-256 matches 1.0.3.
+   - Install over 1.0.3 on a real Android phone (`adb install -r DABERHA_AI_1.0.4.apk`)
+     and complete the camera permission tests listed in
+     `DABERHA_ANDROID_1.0.4_CAMERA_RELEASE_REPORT.txt` before publishing to `/download`.
+================================================================================

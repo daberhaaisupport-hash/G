@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DABERHA AI Desktop",
+  "version": "1.0.0",
+  "identifier": "ai.daberha.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "DABERHA AI Desktop",
+        "url": "index.html",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "maximizable": true,
+        "minimizable": true,
+        "closable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "center": true,
+        "visible": true,
+        "dragDropEnabled": false,
+        "backgroundColor": "#040B1A",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0 DaberhaDesktopApp/1.0.0"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' https://daberha-ai.ai.studio; script-src 'self' 'unsafe-inline' https://daberha-ai.ai.studio; style-src 'self' 'unsafe-inline' https://daberha-ai.ai.studio; img-src 'self' data: blob: https:; connect-src 'self' https://daberha-ai.ai.studio wss://daberha-ai.ai.studio;"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "DABERHA AI",
+    "copyright": "Copyright © 2026 DABERHA AI. All rights reserved.",
+    "category": "Productivity",
+    "shortDescription": "DABERHA AI Desktop — Official Windows Application",
+    "longDescription": "Official DABERHA AI Desktop application for Windows 10 and Windows 11 (x64) powered by Tauri 2 and Microsoft Edge WebView2.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Arabic", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["daberha"]
+      }
+    }
+  }
+}

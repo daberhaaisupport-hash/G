@@ -1,0 +1,127 @@
+================================================================================
+DABERHA AI — WEBSITE HTTP 404 / SOFT 404 SEO REPAIR REPORT
+================================================================================
+Product:      DABERHA AI – دبرها AI
+Official URL: https://daberha-ai.ai.studio/
+Architecture: Full-stack Express (`server.ts`) + React SPA on Vite (Cloud Run)
+Status:       FIXED & VERIFIED WITH REAL HTTP TESTS (DEV + PRODUCTION) & BROWSER TESTS
+================================================================================
+
+1. ROOT CAUSE OF THE SOFT 404 ISSUE
+--------------------------------------------------------------------------------
+Before this fix, requesting any missing URL such as:
+  https://daberha-ai.ai.studio/seo-checker-missing-3255976b23b4
+returned:
+  - HTTP Status: 200 OK (Soft 404!)
+  - Rendered Page: Fell back silently to Home (`{ page: 'home' }`)
+  - SEO Metadata: `<meta name="robots" content="index, follow" />` and a
+    self-referencing `<link rel="canonical" href=".../seo-checker-missing-3255976b23b4" />`
+
+Three coupled defects caused this behavior:
+  1) `server.ts` (dev `app.get('*')` & prod `app.get('*')`):
+     Unconditionally sent `res.status(200)` for every non-`/api/*` request.
+  2) `src/App.tsx` (`parsePathToRoute`):
+     Fell through to `return { page: 'home' }` for unknown paths, fell back to
+     `slug: 'chat'` for unknown `/tools/<invalid>`, and accepted any `/guides/<invalid>`
+     without checking `findGuideBySlug(slug)`. No 404 route or UI existed.
+  3) `src/utils/seoMetaLogic.ts` & `src/utils/ssrSeoHtml.ts`:
+     Returned `robots: 'index, follow'` and emitted `<link rel="canonical">` for
+     nonexistent URLs and invalid `/guides/<invalid>` paths.
+
+2. IMPLEMENTED FIX ARCHITECTURE
+--------------------------------------------------------------------------------
+Created & modified files:
+  - NEW `src/utils/routeResolution.ts`:
+      * Single source of truth shared by Express (`server.ts`), React (`src/App.tsx`),
+        SEO metadata (`src/utils/seoMetaLogic.ts`), and sitemap generation (`src/utils/ssrSeoHtml.ts`).
+      * Explicitly validates ALL valid static public routes (HTTP 200, indexable),
+        valid private/auth/deep-link routes (HTTP 200, `noindex, nofollow`),
+        dynamic `/tools/:slug` (validated against `PLATFORM_TOOLS`), and
+        dynamic `/guides/:slug` (validated against `GUIDES_ARTICLES`).
+      * Supports HTTP 301 Permanent Redirects (`PERMANENT_REDIRECTS`) ONLY for explicit
+        shortcut/moved URLs (`/tools` -> `/discover`, `/apk` -> `/download`,
+        `/android` -> `/download`, `/qr-scan` -> `/auth/qr-scan`, `/home` -> `/`).
+        Unknown URLs are NEVER redirected to Home.
+      * Supports HTTP 410 Gone (`GONE_PATHS`) for permanently removed URLs.
+      * Returns real HTTP 404 (`status: 404, isKnownRoute: false, isIndexable: false`)
+        for all missing/unknown URLs, malformed double-slash paths, and invalid tool/guide slugs.
+  - NEW `src/utils/routeResolution.test.ts`:
+      * Comprehensive Node unit tests covering 200, 301, 404, 410, SSR HTML meta stripping,
+        and 100% sitemap URL validity.
+  - NEW `src/components/NotFoundView.tsx`:
+      * Dedicated DABERHA AI branded 404/410 page matching the dark cosmic + calm blue theme.
+      * Supports Arabic (RTL) and English (LTR) via `useI18n()`.
+      * Displays clear 404 status, safely renders the requested path as plain text,
+        provides a prominent "Back to Home" CTA plus quick links to Tools, Guides, and Support.
+      * Responsive across Desktop (1440x900) and Mobile (390x844) with zero horizontal overflow.
+  - MODIFIED `server.ts`:
+      * Both dev and production catch-all HTML handlers resolve `resolveHttpRouteStatus(req.path)`.
+      * Returns real HTTP `404` / `410` / `301` / `200` status codes for both `GET` and `HEAD`.
+      * Adds HTTP header `X-Robots-Tag: noindex, nofollow` on 404, 410, and private non-indexable routes.
+  - MODIFIED `src/App.tsx` & `src/components/Navbar.tsx`:
+      * Added `{ page: 'not-found'; requestedPath?: string }` route.
+      * Updated `parsePathToRoute` to return `not-found` for unknown URLs and invalid `/tools/*` or `/guides/*` slugs.
+      * Removed any `<link rel="canonical">` element in the DOM when viewing a 404/410 page.
+  - MODIFIED `src/utils/seoMetaLogic.ts` & `src/utils/ssrSeoHtml.ts`:
+      * 404/410 pages emit `<meta name="robots" content="noindex, nofollow" />` and OMIT
+        `<link rel="canonical">` and `<meta property="og:url">`.
+      * Added `/discover` and `/agents` to `/sitemap.xml` and filtered every sitemap entry
+        through `resolveHttpRouteStatus(p)` so ONLY real HTTP 200 indexable URLs are ever listed.
+      * Verified `/robots.txt` does NOT block crawling of 404 URLs (so Googlebot can see the real 404).
+
+3. REAL HTTP VERIFICATION TABLE — PRODUCTION BUILD SERVER (`NODE_ENV=production`)
+--------------------------------------------------------------------------------
+Command verified against compiled `dist/` via `NODE_ENV=production PORT=3998 npx tsx server.ts`:
+
+URL                                   | Method | Expected | Actual | Content-Type                    | 404 SEO / Notes                                 | Result
+--------------------------------------|--------|----------|--------|---------------------------------|-------------------------------------------------|-------
+/                                     | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/`                   | PASS
+/about                                | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/about`              | PASS
+/pricing                              | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/pricing`            | PASS
+/download                             | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/download`           | PASS
+/discover                             | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/discover`           | PASS
+/tools/chat                           | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/tools/chat`         | PASS
+/guides                               | GET    | 200      | 200    | text/html; charset=utf-8        | index, follow + canonical `/guides`             | PASS
+/auth/qr-scan                         | GET    | 200      | 200    | text/html; charset=utf-8        | noindex, nofollow                               | PASS
+/auth/mobile-google                   | GET    | 200      | 200    | text/html; charset=utf-8        | noindex, nofollow                               | PASS
+/auth/mobile-complete                 | GET    | 200      | 200    | text/html; charset=utf-8        | noindex, nofollow                               | PASS
+/verify-otp                           | GET    | 200      | 200    | text/html; charset=utf-8        | noindex, nofollow                               | PASS
+/tools                                | GET    | 301      | 301    | text/plain; charset=utf-8       | Location: /discover                             | PASS
+/seo-checker-missing-3255976b23b4     | GET    | 404      | 404    | text/html; charset=utf-8        | noindex=true, canonical=false, X-Robots=noindex | PASS
+/seo-checker-missing-3255976b23b4     | HEAD   | 404      | 404    | text/html; charset=utf-8        | Real HTTP 404 on HEAD                           | PASS
+/random-nonexistent-prod-url          | GET    | 404      | 404    | text/html; charset=utf-8        | noindex=true, canonical=false, X-Robots=noindex | PASS
+/tools/invalid-tool-prod              | GET    | 404      | 404    | text/html; charset=utf-8        | noindex=true, canonical=false, X-Robots=noindex | PASS
+/guides/invalid-guide-prod            | GET    | 404      | 404    | text/html; charset=utf-8        | noindex=true, canonical=false, X-Robots=noindex | PASS
+/api/health                           | GET    | 200      | 200    | application/json; charset=utf-8 | Healthy JSON response                           | PASS
+/api/nonexistent-prod                 | GET    | 404      | 404    | application/json; charset=utf-8 | JSON 404 error                                  | PASS
+/sitemap.xml                          | GET    | 200      | 200    | application/xml; charset=utf-8  | 38/38 URLs verified HTTP 200                    | PASS
+/robots.txt                           | GET    | 200      | 200    | text/plain; charset=utf-8       | Does NOT block 404 URLs                         | PASS
+
+Production HTTP Summary: 21/21 PASSED, 0 FAILED.
+Dev Server HTTP Summary (port 3000, full 38-case suite including all 38 sitemap URLs): 38/38 PASSED, 0 FAILED.
+
+4. REAL BROWSER VERIFICATION (PLAYWRIGHT CHROMIUM — DESKTOP & MOBILE)
+--------------------------------------------------------------------------------
+- Desktop (1440x900) on `/seo-checker-missing-3255976b23b4`:
+    * Main document HTTP status: 404
+    * Custom 404 page rendered (`[data-testid="daberha-not-found-page"]`): YES
+    * Displayed requested path: `/seo-checker-missing-3255976b23b4`
+    * `<meta name="robots">`: `noindex, nofollow`
+    * `<link rel="canonical">`: `null` (removed)
+    * Horizontal overflow: NO (`scrollWidth=1440`, `innerWidth=1440`)
+    * "العودة إلى الصفحة الرئيسية" button click -> navigates cleanly to `/` (`robots: index, follow`, canonical restored)
+- Mobile (390x844) on `/seo-checker-missing-3255976b23b4`:
+    * Main document HTTP status: 404
+    * Custom 404 page rendered in RTL (`dir="rtl"`): YES
+    * Horizontal overflow: NO (`scrollWidth=390`, `innerWidth=390`)
+- Chrome QR Scanner Regression Check (`/auth/qr-scan`):
+    * HTTP status: 200, renders QR scanner page normally (`hasNotFound=false`)
+- Unexpected browser console errors: 0 | Uncaught page errors: 0
+
+5. DEPLOYMENT NOTE (IMPORTANT)
+--------------------------------------------------------------------------------
+Per instructions, the live production site (`https://daberha-ai.ai.studio/`) has
+NOT been republished automatically. Once the user approves and deploys the updated
+build to Cloud Run, `https://daberha-ai.ai.studio/seo-checker-missing-3255976b23b4`
+will immediately return real HTTP 404 with the new DABERHA AI 404 page.
+================================================================================

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DABERHA AI Desktop</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg-1: #040b1a;
+        --bg-2: #071631;
+        --card: rgba(11, 23, 46, 0.88);
+        --border: rgba(56, 189, 248, 0.22);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #2563eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+          radial-gradient(circle at 80% 80%, rgba(37, 99, 235, 0.16), transparent 50%),
+          linear-gradient(155deg, var(--bg-1) 0%, var(--bg-2) 100%);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, -apple-system, Tahoma, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .shell {
+        width: min(460px, 92vw);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 36px 28px;
+        text-align: center;
+        box-shadow: 0 24px 64px -24px rgba(14, 165, 233, 0.35);
+      }
+      .logo-wrap {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(37, 99, 235, 0.14));
+        border: 1px solid rgba(56, 189, 248, 0.35);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.65;
+      }
+      .bar-track {
+        width: 180px;
+        height: 4px;
+        margin: 0 auto 14px;
+        border-radius: 99px;
+        background: rgba(148, 163, 184, 0.18);
+        overflow: hidden;
+      }
+      .bar-fill {
+        width: 45%;
+        height: 100%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        animation: slide 1.15s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% { transform: translateX(130%); }
+        100% { transform: translateX(-160%); }
+      }
+      .version {
+        font-size: 12px;
+        color: rgba(148, 163, 184, 0.75);
+        font-family: Consolas, ui-monospace, monospace;
+        direction: ltr;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="logo-wrap" aria-hidden="true">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="g" x1="5" y1="5" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="55%" stop-color="#6366F1" />
+              <stop offset="100%" stop-color="#8B5CF6" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="40" height="40" rx="11.5" fill="#0B1426" stroke="url(#g)" stroke-width="1.65" />
+          <path d="M22 9L33.5 22L22 35L10.5 22L22 9Z" stroke="url(#g)" stroke-width="2" stroke-linejoin="round" />
+          <path d="M22 14.5L28.2 22L22 29.5L15.8 22L22 14.5Z" fill="url(#g)" fill-opacity="0.92" />
+        </svg>
+      </div>
+      <h1>DABERHA AI Desktop</h1>
+      <p id="status-text">جارٍ الاتصال الآمن بمنصة DABERHA AI وتجهيز مساحة عملك...</p>
+      <div class="bar-track" aria-hidden="true"><div class="bar-fill"></div></div>
+      <div class="version">Version 1.0.0 · Windows x64 · HTTPS</div>
+    </main>
+    <script>
+      const TARGET_ORIGIN = 'https://daberha-ai.ai.studio';
+
+      async function bootPlatform() {
+        const statusEl = document.getElementById('status-text');
+        if (!navigator.onLine) {
+          window.location.replace('offline.html?reason=offline');
+          return;
+        }
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 9000);
+        try {
+          await fetch(TARGET_ORIGIN + '/api/health', {
+            method: 'GET',
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          window.clearTimeout(timer);
+          if (statusEl) {
+            statusEl.textContent = 'تم الاتصال الآمن! جارٍ فتح DABERHA AI...';
+          }
+          window.location.replace(TARGET_ORIGIN + '/');
+        } catch (_err) {
+          window.clearTimeout(timer);
+          window.location.replace('offline.html?reason=unreachable');
+        }
+      }
+
+      window.setTimeout(bootPlatform, 120);
+    </script>
+  </body>
+</html>

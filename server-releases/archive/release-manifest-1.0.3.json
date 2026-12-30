@@ -1,0 +1,28 @@
+{
+  "binaryFile": "daberha-ai-v1.0.3.apk.bin",
+  "version": "1.0.3",
+  "versionCode": 4,
+  "packageName": "ai.daberha.android",
+  "fileName": "daberha-ai-v1.0.3.apk",
+  "fileSizeBytes": 2316217,
+  "sha256": "07a0dc74b17ac49b9a20fc7e2e7189ad44447172ac52b7d9c0da4cd39ddcfd16",
+  "signingCertSha256": "A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE",
+  "minAndroidVersion": "Android 8.0+",
+  "updatedAtIso": "2026-12-19T20:15:00.000Z",
+  "changelog": [
+    "إصلاح جذري لمشكلة العودة من المتصفح الخارجي (Chrome) والشاشة البيضاء بعد تسجيل الدخول أو إنشاء الحساب عبر جسر ربط مشفّر لمرة واحدة (Bridge Code) محفوظ في PostgreSQL بصلاحية 3 دقائق",
+    "تفعيل Android App Links الموثّق (autoVerify) لمسار العودة الآمن ودعم استعادة الصفحة المطلوبة (returnTo) وبقاء الجلسة بعد إغلاق التطبيق",
+    "إضافة طبقات حماية ومنع الشاشة البيضاء داخل WebView: معالجة أخطاء HTTP وتعطل محرك العرض (onRenderProcessGone) ومراقب مهلة التحميل وكشف انقطاع الإنترنت وشاشات استرداد عربية واضحة",
+    "توقيع الإصدار بشهادة Release رسمية دائمة (RSA 4096-bit) محفوظة ومشفّرة لتأمين جميع التحديثات المستقبلية — يرجى من مستخدمي 1.0.2 إلغاء تثبيت النسخة القديمة مرة واحدة فقط قبل تثبيت 1.0.3"
+  ],
+  "previousReleases": [
+    {
+      "version": "1.0.2",
+      "binaryFile": "daberha-ai-v1.0.2.apk.bin",
+      "fileName": "daberha-ai-v1.0.2.apk",
+      "fileSizeBytes": 2295737,
+      "sha256": "79624bc6eda61b8c72f444cc6122f7f589ea6bc52f0c2842c336ad73affd93f3",
+      "archivedManifest": "archive/release-manifest-1.0.2.json"
+    }
+  ]
+}

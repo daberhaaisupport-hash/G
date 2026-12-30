@@ -1,0 +1,37 @@
+[package]
+name = "daberha-ai-desktop"
+version = "1.0.0"
+description = "DABERHA AI Desktop — Official Windows Desktop Application"
+authors = ["DABERHA AI <daberha.ai.support@gmail.com>"]
+license = "Proprietary"
+repository = "https://daberha-ai.ai.studio/"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "daberha_ai_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+minisign-verify = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Networking_WinHttp", "Win32_Foundation"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 16
+lto = false
+opt-level = "s"
+debug = false
+strip = true

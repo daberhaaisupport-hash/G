@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DABERHA AI</string>
+    <string name="loading_subtitle">جارٍ تحميل أحدث نسخة من منصة DABERHA AI...</string>
+    <string name="offline_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="offline_message">تأكد من اتصالك بالإنترنت ثم اضغط على «إعادة التحميل» للوصول إلى أحدث نسخة من DABERHA AI.</string>
+    <string name="load_error_title">تعذّر تحميل المنصة</string>
+    <string name="load_error_message">حدث انقطاع مؤقت أثناء الاتصال بالخادم. يمكنك إعادة المحاولة دون فقدان حسابك.</string>
+    <string name="ssl_error_title">تعذّر التحقق من الاتصال الآمن</string>
+    <string name="ssl_error_message">تم حظر الاتصال لأن شهادة الأمان (SSL) غير موثوقة. تحقق من الشبكة والوقت على جهازك ثم أعد المحاولة.</string>
+    <string name="retry_button">إعادة تحميل الصفحة</string>
+    <string name="still_offline">لا يزال الجهاز غير متصل بالإنترنت.</string>
+    <string name="update_banner_text">يتوفر تحديث جديد لمنصة DABERHA AI</string>
+    <string name="update_now_button">تحديث الآن</string>
+    <string name="later_button">لاحقاً</string>
+    <string name="file_picker_error">تعذّر فتح منتقي الملفات على هذا الجهاز.</string>
+    <string name="download_started">بدأ تنزيل الملف إلى مجلد التنزيلات.</string>
+    <string name="downloading_file">جارٍ تنزيل الملف من DABERHA AI</string>
+    <string name="download_blocked">تم حظر تنزيل رابط غير آمن.</string>
+    <string name="external_link_error">لا يوجد تطبيق مناسب لفتح هذا الرابط.</string>
+    <string name="completing_auth_subtitle">جارٍ إكمال تسجيل الدخول واستعادة حسابك في DABERHA AI...</string>
+    <string name="timeout_error_title">استغرق التحميل وقتاً أطول من المعتاد</string>
+    <string name="timeout_error_message">تحقق من سرعة اتصالك بالإنترنت ثم اضغط على «إعادة تحميل الصفحة» للعودة فوراً دون فقدان حسابك.</string>
+    <string name="renderer_recovery_message">جارٍ استعادة واجهة DABERHA AI تلقائياً...</string>
+    <string name="camera_permission_title">صلاحية الكاميرا مطلوبة</string>
+    <string name="camera_permission_denied_message">تم رفض صلاحية الكاميرا. يرجى السماح بالوصول إلى الكاميرا لاستخدام ماسح رمز QR.</string>
+    <string name="camera_permission_settings_message">تم رفض صلاحية الكاميرا سابقاً. يمكنك تفعيل صلاحية الكاميرا من إعدادات تطبيق DABERHA AI لاستخدام ماسح رمز QR.</string>
+    <string name="mic_permission_title">صلاحية الميكروفون مطلوبة</string>
+    <string name="mic_permission_denied_message">تم رفض إذن الميكروفون. يرجى الموافقة على صلاحية الميكروفون لاستخدام الإدخال الصوتي في المحادثة.</string>
+    <string name="mic_permission_settings_message">تم رفض صلاحية الميكروفون سابقاً. يمكنك تفعيل صلاحية الميكروفون من إعدادات تطبيق DABERHA AI لاستخدام الإدخال الصوتي.</string>
+    <string name="media_permission_title">صلاحيات الكاميرا والميكروفون مطلوبة</string>
+    <string name="media_permission_settings_message">تم رفض صلاحيات الكاميرا أو الميكروفون سابقاً. يمكنك تفعيلها من إعدادات تطبيق DABERHA AI للاستمرار.</string>
+    <string name="speech_prompt_hint">تحدّث الآن لكتابة رسالتك في DABERHA AI</string>
+    <string name="open_app_settings">فتح إعدادات التطبيق</string>
+</resources>

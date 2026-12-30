@@ -1,0 +1,134 @@
+================================================================================
+DABERHA AI — ANDROID APK 1.0.4 LOCAL RELEASE BUILD & VERIFICATION REPORT
+================================================================================
+Product:              DABERHA AI – دبرها AI
+Official URL:         https://daberha-ai.ai.studio/
+Application ID:       ai.daberha.android
+Version Name:         1.0.4
+Version Code:         5
+Build Type:           Release (Signed with Original 1.0.3 Release Certificate)
+Output Artifact:      DABERHA_AI_1.0.4.apk
+File Size:            886,713 bytes (865.93 KB)
+APK File SHA-256:     b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc
+Publish Status:       NOT PUBLISHED (Local artifact only; awaiting user approval)
+GitHub Usage:         NONE (Zero GitHub access, zero GitHub Actions, zero Releases)
+================================================================================
+
+1. BUILD METHOD & TOOLCHAIN TRANSPARENCY
+--------------------------------------------------------------------------------
+- Source Project: Existing local `android-app/` sources (not recreated; zero
+  changes to Website, Backend, Firebase, Database, or `server-releases/`).
+- Local Gradle Attempt:
+    Gradle 8.9 was installed and invoked in an isolated `/tmp` staging directory
+    with `--no-daemon --no-watch-fs`, bounded JVM heap (`-Xmx1280m`), in-process
+    Kotlin compilation, and Java proxy flags. Inside this container sandbox,
+    Gradle 8.9 hung immediately after printing its welcome banner (before task
+    execution).
+- Executed Official Android SDK Local Build Pipeline (identical toolchain class
+  to 1.0.3):
+    * OpenJDK 17 (`17.0.21.1`) — `javac --release 17`
+    * Official JetBrains Kotlin Compiler `2.0.21` (`K2JVMCompiler -jvm-target 17`)
+      fetched from Maven Central (`repo1.maven.org`, NO GitHub)
+    * Official Android SDK 35 (`platforms;android-35`, `build-tools;35.0.0`)
+      fetched from Google (`dl.google.com`, NO GitHub):
+        1. `aapt2 compile` & `aapt2 link` (`minSdk=26`, `targetSdk=35`, `versionCode=5`, `versionName=1.0.4`)
+        2. `javac` on generated `R.java` + Release `BuildConfig.java`
+        3. `kotlinc 2.0.21` on all production Kotlin sources
+        4. `kotlinc 2.0.21` + `JUnit 4.13.2` execution on all unit tests
+        5. `d8 --release --min-api 26` DEX compilation
+        6. `zipalign -f -p 4` alignment (`resources.arsc` verified UNCOMPRESSED & 4-byte aligned for Android 11–15)
+        7. `apksigner sign` using the EXACT original 1.0.3 release keystore from
+           the encrypted local vault (`android_signing_vault_v1`, alias `daberha-release`)
+        8. Immediate cryptographic shredding of the temporary keystore file after signing
+
+2. KOTLIN UNIT TESTS EXECUTED & PASSED
+--------------------------------------------------------------------------------
+Runner: `org.junit.runner.JUnitCore` (JUnit 4.13.2)
+Test Suites:
+  - `ai.daberha.android.UrlSecurityPolicyTest`
+  - `ai.daberha.android.WebViewPermissionPolicyTest`
+Result:
+  OK (12 tests) in 0.053s — 0 failures, 0 errors.
+
+3. CRYPTOGRAPHIC SIGNATURE VERIFICATION (`apksigner verify`) & 1.0.3 COMPARISON
+--------------------------------------------------------------------------------
+Tool: `/tmp/android-toolchain/sdk/build-tools/35.0.0/apksigner verify --verbose --print-certs`
+
+Field                         | APK 1.0.3 (Reference)                                             | APK 1.0.4 (New Build)                                             | Match
+------------------------------|-------------------------------------------------------------------|-------------------------------------------------------------------|------
+Verification Result           | Verifies                                                          | Verifies                                                          | PASS
+APK Signature Scheme v2       | true                                                              | true                                                              | MATCH
+APK Signature Scheme v3       | true                                                              | true                                                              | MATCH
+Signer #1 Certificate DN      | CN=DABERHA AI, OU=Mobile, O=DABERHA AI, L=Baghdad, C=IQ           | CN=DABERHA AI, OU=Mobile, O=DABERHA AI, L=Baghdad, C=IQ           | MATCH
+Key Algorithm / Size          | RSA / 4096-bit                                                    | RSA / 4096-bit                                                    | MATCH
+Certificate SHA-256 Digest    | A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE | A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE | EXACT 100% MATCH
+
+Upgrade Compatibility Assessment:
+  - Same `applicationId`: `ai.daberha.android`
+  - Higher `versionCode`: `5 > 4`
+  - Identical 4096-bit RSA release signing certificate SHA-256 (`A6:D6:88:...`)
+  - Android 11–15 alignment check (`zipalign -c -p -v 4`): `Verification succesful`
+  - `resources.arsc`: stored UNCOMPRESSED (`compress_type=0`, 4-byte aligned)
+  => Direct in-place upgrade over APK 1.0.3 (`adb install -r DABERHA_AI_1.0.4.apk`
+     or Android PackageInstaller) is cryptographically compatible and preserves
+     existing user sessions, cookies, and app settings.
+
+4. APK METADATA, PERMISSIONS & CAMERA FIX BINARY VERIFICATION (`aapt2` + DEX)
+--------------------------------------------------------------------------------
+`aapt2 dump badging DABERHA_AI_1.0.4.apk`:
+  - package: name='ai.daberha.android' versionCode='5' versionName='1.0.4'
+  - compileSdkVersion='35' | minSdkVersion:'26' | targetSdkVersion:'35'
+  - application-label:'DABERHA AI'
+  - launchable-activity: name='ai.daberha.android.MainActivity'
+  - uses-permission: name='android.permission.INTERNET'
+  - uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+  - uses-permission: name='android.permission.CAMERA'
+  - uses-feature-not-required: android.hardware.camera
+  - uses-feature-not-required: android.hardware.camera.autofocus
+  - uses-feature-not-required: android.hardware.camera.front
+
+`aapt2 dump xmltree AndroidManifest.xml`:
+  - `daberha://auth/callback` intent-filter present
+  - Verified HTTPS App Link `https://daberha-ai.ai.studio/auth/mobile-complete` present
+  - `android.permission.CAMERA` present
+
+Compiled `classes.dex` Binary Symbol Verification:
+  - `WebViewPermissionPolicy`                          -> PRESENT
+  - `onPermissionRequest`                              -> PRESENT
+  - `onPermissionRequestCanceled`                      -> PRESENT
+  - `android.webkit.resource.VIDEO_CAPTURE`            -> PRESENT
+  - `android.permission.CAMERA`                        -> PRESENT
+  - `android.settings.APPLICATION_DETAILS_SETTINGS`    -> PRESENT
+  - `https://daberha-ai.ai.studio/`                    -> PRESENT
+  - `1.0.4`                                            -> PRESENT
+
+5. CAMERA FIELD TEST STATUS (HONEST DISCLOSURE)
+--------------------------------------------------------------------------------
+Physical Android Device Field Testing: NOT EXECUTED IN THIS CONTAINER
+Reason: No physical Android phone or `adb` hardware device is connected to this
+Linux server container.
+
+Recommended Physical Phone Verification Steps Before Public Release:
+  1. Install directly over existing 1.0.3 without uninstalling:
+       adb install -r DABERHA_AI_1.0.4.apk
+  2. Confirm existing login session & settings remain intact after update.
+  3. Open QR Login Scanner (`/auth/qr-scan`) -> verify official Android CAMERA
+     runtime permission prompt appears on first use.
+  4. Tap Allow -> verify live camera opens immediately and scans QR code.
+  5. Close & reopen camera -> verify stable reopen without crash/freeze.
+  6. Test permission denial & permanent denial -> verify App Settings dialog
+     opens Android App Settings and enabling CAMERA unlocks scanner cleanly.
+
+6. DELIVERED FILES & PROTECTION SUMMARY
+--------------------------------------------------------------------------------
+Created in workspace root:
+  - DABERHA_AI_1.0.4.apk  (886,713 bytes | SHA-256: b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc)
+  - SHA256SUMS.txt
+  - DABERHA_ANDROID_1.0.4_BUILD_REPORT.txt
+
+Unchanged / Protected (strictly respected):
+  - Website, Backend (`server.ts`), Firebase, Database, users, subscriptions: UNTOUCHED
+  - `server-releases/` & `release-manifest.json` (1.0.3 live release):        UNTOUCHED
+  - GitHub / GitHub Releases:                                                 UNTOUCHED
+  - Original 1.0.3 release signing key:                                       REUSED WITHOUT MODIFICATION; NO SECRETS EXPOSED
+================================================================================

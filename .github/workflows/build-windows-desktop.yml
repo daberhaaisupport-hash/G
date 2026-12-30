@@ -1,0 +1,51 @@
+name: Build DABERHA AI Desktop (Windows x64 Release)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Run Rust security & unit tests
+        working-directory: windows-app/src-tauri
+        run: cargo test --locked
+
+      - name: Build Tauri 2 Windows Release (NSIS EXE + WiX MSI)
+        working-directory: windows-app/src-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build --target x86_64-pc-windows-msvc
+
+      - name: Optional Authenticode Signing (when trusted CA secret is configured)
+        if: ${{ env.HAS_AUTHENTICODE == 'true' }}
+        env:
+          HAS_AUTHENTICODE: ${{ secrets.AUTHENTICODE_PFX_BASE64 != '' }}
+        shell: pwsh
+        run: |
+          Write-Host "Configure AUTHENTICODE_PFX_PATH and invoke windows-app/scripts/sign-authenticode.ps1"
+
+      - name: Upload Windows Release Installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: daberha-ai-desktop-windows-x64
+          path: |
+            windows-app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            windows-app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi

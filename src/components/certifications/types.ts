@@ -1,0 +1,32 @@
+export interface CertificationItem {
+  id: number;
+  slug: string;
+  organizationName: string;
+  departmentName: string | null;
+  certificateName: string;
+  certificateNameAr: string | null;
+  issuingOrganization: string;
+  issuingOrgKey: string;
+  certificateNumber: string;
+  issueDate: string;
+  expiryDate: string | null;
+  storedStatus: 'valid' | 'expired' | 'revoked';
+  effectiveStatus: 'valid' | 'expired' | 'revoked';
+  isExpired: boolean;
+  daysRemaining: number | null;
+  verificationUrl: string | null;
+  descriptionAr: string;
+  descriptionEn: string;
+  disclaimerAr: string | null;
+  disclaimerEn: string | null;
+  isVisible: boolean;
+  showOnAboutPage: boolean;
+  displayOrder: number;
+  hasPdf: boolean;
+  pdfOriginalFilename: string | null;
+  pdfSizeBytes: number | null;
+  pdfSha256: string | null;
+  pdfViewUrl: string | null;
+  pdfDownloadUrl: string | null;
+  updatedAt: string;
+}

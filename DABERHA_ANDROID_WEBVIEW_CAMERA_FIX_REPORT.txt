@@ -1,0 +1,194 @@
+================================================================================
+DABERHA AI — ANDROID WEBVIEW CAMERA FIX REPORT
+File: DABERHA_ANDROID_WEBVIEW_CAMERA_FIX_REPORT.txt
+Target: DABERHA AI Android APK (ai.daberha.android) — Android WebView Layer ONLY
+================================================================================
+
+1. ملخص المشكلة والتشخيص الجذري (Root Cause Analysis)
+--------------------------------------------------------------------------------
+كانت الكاميرا تعمل بصورة طبيعية عند فتح موقع DABERHA AI في متصفح Chrome،
+بينما كانت تفشل داخل تطبيق Android APK عند فتح ماسح QR Quick Login (/qr-scan).
+
+بعد فحص طبقة Android WebView بالكامل، ثبت وجود 4 أسباب جذرية مترابطة داخل
+مشروع android-app فقط (دون أي خلل في الموقع أو Backend):
+
+  [السبب 1 — الرفض الإجباري في WebChromeClient.onPermissionRequest]
+  في الملف: android-app/app/src/main/java/ai/daberha/android/MainActivity.kt
+  كان التنفيذ السابق لـ onPermissionRequest يستدعي request.deny() دائماً حتى
+  عندما يكون النطاق هو نطاق DABERHA AI الموثوق (primaryHost). وبالتالي كان أي
+  طلب navigator.mediaDevices.getUserMedia({ video: ... }) يُرفض فوراً من
+  WebView بخطأ NotAllowedError قبل الوصول إلى الكاميرا.
+
+  [السبب 2 — غياب صلاحية CAMERA ومزايا الكاميرا في AndroidManifest.xml]
+  في الملف: android-app/app/src/main/AndroidManifest.xml
+  لم تكن صلاحية android.permission.CAMERA مُعلنة إطلاقاً في Manifest (كان
+  الملف يحتوي فقط على INTERNET و ACCESS_NETWORK_STATE)، كما لم تكن مزايا
+  الكاميرا الاختيارية (android.hardware.camera / autofocus / front مع
+  required="false") مُعرّفة. بدون إعلان CAMERA في Manifest يرفض نظام Android
+  تشغيل الكاميرا ولا يعرض نافذة طلب الصلاحية للمستخدم أصلاً.
+
+  [السبب 3 — غياب الربط بين Android Runtime Permission و WebView PermissionRequest]
+  لم يكن MainActivity يفحص checkSelfPermission(Manifest.permission.CAMERA) ولا
+  يستدعي requestPermissions(...) ولا ينفّذ onRequestPermissionsResult(...).
+  تتطلب الكاميرا داخل Android WebView منح الصلاحيتين معاً وبالتزامن:
+    (أ) صلاحية نظام Android (Manifest.permission.CAMERA)
+    (ب) منح مورد WebView (PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+  ولا يغني أحدهما عن الآخر.
+
+  [السبب 4 — غياب onPermissionRequestCanceled وإدارة دورة الحياة أثناء النافذة]
+  - لم يكن onPermissionRequestCanceled مُنفَّذاً، مما كان قد يترك طلب WebView
+    معلّقاً أو مُلغى عند مغادرة صفحة QR أثناء ظهور نافذة الصلاحية.
+  - كان onPause() يستدعي webView.onPause() دائماً حتى أثناء ظهور نافذة طلب
+    صلاحية الكاميرا النظامية فوق MainActivity، وهو ما قد يجمّد تهيئة بث
+    MediaStream أو video.play() بعد موافقة المستخدم على بعض أجهزة Android.
+  - لم يكن getDefaultVideoPoster() مُخصّصاً بـ Bitmap شفاف (1x1)، مما قد يُظهر
+    أيقونة تشغيل رمادية افتراضية فوق عنصر <video> أثناء بدء الكاميرا على بعض
+    إصدارات Android WebView.
+
+================================================================================
+
+2. الإصلاحات المنفّذة والملفات المعدّلة (Android APK فقط)
+--------------------------------------------------------------------------------
+تم تعديل وإنشاء الملفات التالية داخل مجلد android-app فقط:
+
+  1) android-app/app/src/main/AndroidManifest.xml (تعديل)
+     - إضافة <uses-permission android:name="android.permission.CAMERA" />.
+     - إضافة مزايا الكاميرا الاختيارية (required="false") لدعم الكاميرا الخلفية
+       والأمامية والتركيز التلقائي دون منع التثبيت على الأجهزة غير المزودة بكاميرا:
+       * android.hardware.camera (required="false")
+       * android.hardware.camera.autofocus (required="false")
+       * android.hardware.camera.front (required="false")
+     - الإبقاء على android:hardwareAccelerated="true" و usesCleartextTraffic="false"
+       وروابط OAuth Deep Link / App Links دون أي تغيير.
+
+  2) android-app/app/src/main/java/ai/daberha/android/WebViewPermissionPolicy.kt (جديد)
+     - وحدة Kotlin نقية ومستقلة للتحقق الأمني الصارم من طلبات الكاميرا في WebView:
+       * تسمح فقط ببروتوكول https:// (رفض http:// و file:// و javascript: و data:
+         و about:blank والروابط التي تحتوي بيانات اعتماد user:pass أو منافذ غير 443).
+       * تسمح فقط بنطاق DABERHA AI الموثوق (primaryHost أو نطاقاته الفرعية الصريحة)
+         وتتحقق أيضاً من أن رابط الصفحة الحالية داخل WebView ينتمي لنفس النطاق الموثوق.
+       * ترفض جميع النطاقات الخارجية والنطاقات المشابهة (مثل evil.com أو
+         other.ai.studio أو random.run.app أو daberha-ai.ai.studio.evil.com).
+       * تسمح حصراً بمورد RESOURCE_VIDEO_CAPTURE فقط، وترفض أي طلبات لا تحتوي
+         عليه، ولا تمنح مطلقاً AUDIO_CAPTURE أو MIDI_SYSEX أو PROTECTED_MEDIA_ID.
+
+  3) android-app/app/src/main/java/ai/daberha/android/MainActivity.kt (تعديل)
+     - تنفيذ onPermissionRequest على خيط الواجهة الرئيسي (runOnUiThread) مع التحقق
+       عبر WebViewPermissionPolicy.evaluateCameraRequest(...).
+     - ربط صلاحية Android Runtime CAMERA مع طلب WebView PermissionRequest:
+       * إذا كانت صلاحية CAMERA ممنوحة مسبقاً: منح RESOURCE_VIDEO_CAPTURE فوراً.
+       * إذا لم تكن ممنوحة: حفظ الطلب في pendingCameraPermissionRequest وطلب
+         Manifest.permission.CAMERA عبر requestPermissions(..., REQ_CAMERA_PERMISSION).
+       * في onRequestPermissionsResult: إعادة التحقق من الصلاحية والنطاق الموثوق
+         قبل استدعاء request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+         أو request.deny() عند الرفض.
+       * عند الرفض الدائم ("عدم السؤال مجدداً" مع explicit PERMISSION_DENIED وعدم
+         إظهار rationale): عرض نافذة نظامية تتيح للمستخدم فتح إعدادات التطبيق
+         (ACTION_APPLICATION_DETAILS_SETTINGS) لإعادة منح صلاحية الكاميرا بسهولة.
+     - تنفيذ onPermissionRequestCanceled(request) لمسح الطلب المعلّق بأمان دون
+       استدعاء grant/deny على طلب مُلغى.
+     - تنفيذ getDefaultVideoPoster() بـ Bitmap شفاف 1x1 لمنع ظهور أيقونة الفيديو
+       الافتراضية الرمادية فوق عنصر <video> أثناء بدء الكاميرا.
+     - إدارة دورة حياة الكاميرا والطلبات بأمان في:
+       * onPageStarted / onResume / onPause / onStop / recoverFromCrashedWebView / onDestroy
+       * حماية WebView من التوقف المؤقت أثناء ظهور نافذة صلاحية النظام
+         (isAwaitingCameraPermissionDialog) مع إيقاف WebView طبيعياً عند الخروج
+         للخلفية (onPause/onStop) واستئنافه عند العودة (onResume).
+     - الحفاظ على عدم وجود أي @JavascriptInterface bridge.
+
+  4) android-app/app/src/main/res/values/strings.xml (تعديل)
+     - إضافة النصوص العربية الثلاثة الخاصة بنافذة توجيه إعدادات صلاحية الكاميرا
+       عند الرفض الدائم:
+       * camera_permission_title
+       * camera_permission_settings_message
+       * open_app_settings
+
+  5) android-app/app/src/test/java/ai/daberha/android/WebViewPermissionPolicyTest.kt (جديد)
+     - اختبارات وحدة JUnit 4 تغطي:
+       * السماح لـ VIDEO_CAPTURE من https://daberha-ai.ai.studio/ والنطاق الفرعي الموثوق.
+       * تصفية الموارد المختلطة لمنح VIDEO_CAPTURE فقط دون AUDIO أو MIDI.
+       * رفض طلبات AUDIO-only أو الموارد الفارغة.
+       * رفض النطاقات الخارجية والمزيفة والروابط غير الآمنة (http/file/javascript/data/about:blank).
+       * رفض الطلب إذا كانت الصفحة الرئيسية الحالية في WebView على نطاق غير موثوق.
+
+================================================================================
+
+3. فحص إعدادات WebView وتكامل QR Scanner (التحقق من القيود)
+--------------------------------------------------------------------------------
+  - إعدادات WebView في MainActivity.kt (مؤكدة وسليمة):
+    * settings.javaScriptEnabled = true
+    * settings.domStorageEnabled = true
+    * settings.mediaPlaybackRequiresUserGesture = false (ضروري لتشغيل video.play()
+      بعد انتهاء نافذة الصلاحية دون حظر بسبب انتهاء User Gesture)
+    * settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    * android:hardwareAccelerated="true" في AndroidManifest.xml (ضروري لعرض
+      إطارات MediaStream داخل <video> بدون شاشة سوداء)
+    * عدم استخدام أي @JavascriptInterface.
+
+  - فحص QR Scanner في الموقع (قراءة فقط — لم يتم تعديل الموقع):
+    * الملف src/components/QrCameraScannerView.tsx يطلب الكاميرا عبر:
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      })
+    * يستخدم عنصر <video playsInline muted /> ويربط stream عبر video.srcObject ثم video.play().
+    * استخدام facingMode: { ideal: 'environment' } (وليس exact) يضمن فتح الكاميرا
+      الخلفية تلقائياً عند توفرها والانتقال السلس للكاميرا الأمامية في الأجهزة ذات
+      الكاميرا الأمامية فقط.
+    * عند مغادرة صفحة QR أو الضغط على إيقاف الكاميرا، يقوم useEffect cleanup
+      و stopCamera() بإيقاف جميع MediaStreamTracks (track.stop()) وتفريغ video.srcObject.
+
+  - الالتزام الكامل بالقيود:
+    * لم يتم تعديل الموقع (src/) أو Backend (server.ts) أو APIs.
+    * لم يتم تعديل قاعدة البيانات أو المستخدمين أو الاشتراكات.
+    * لم يتم تعديل تصميم التطبيق (activity_main.xml / themes.xml / colors.xml / icons).
+    * لم يتم المساس بتسجيل الدخول عبر Google أو البريد الإلكتروني أو Deep Links.
+    * لم يتم تعديل مفتاح التوقيع أو إعدادات signingConfigs في build.gradle.kts.
+    * لم يتم نشر أي تحديث APK أو تعديل server-releases/release-manifest.json.
+
+================================================================================
+
+4. نتائج الاختبارات والتحقق
+--------------------------------------------------------------------------------
+  [أ] الاختبارات المنفّذة والناجحة في بيئة التطوير الحالية:
+    1. التحقق من صحة ملفات XML (AndroidManifest.xml و strings.xml) عبر ElementTree: PASS
+    2. التحقق البرمجي والأمني لملفات Kotlin (MainActivity.kt و WebViewPermissionPolicy.kt
+       و WebViewPermissionPolicyTest.kt) وتوازن البنية وخلوها من @JavascriptInterface
+       وعدم منح AUDIO_CAPTURE وحصر المنح بـ VIDEO_CAPTURE على HTTPS الموثوق: PASS
+    3. اختبارات منطق QR Quick Login في الموقع (src/utils/qrQuickLoginLogic.test.ts): PASS (5/5)
+    4. فحص بناء الموقع وفحص TypeScript (npm run build + tsc --noEmit) للتأكد من عدم تأثر
+       الموقع في Chrome إطلاقاً: PASS (0 errors)
+
+  [ب] اختبارات تتطلب بيئة بناء Android (JDK 17 + Android SDK 35) وجهاز Android فعلي:
+    ملاحظة مهمة للشفافية التقنية:
+    حاوية Linux الحالية مخصصة لبيئة Node.js/Web ولا تحتوي على JDK 17 أو Gradle أو
+    Android SDK 35 أو جهاز Android متصل عبر adb؛ لذلك لم يُبنَ ملف APK جديد ولم
+    تُنفّذ اختبارات الكاميرا الفيزيائية على هاتف حقيقي من داخل هذه الحاوية، ولم يتم
+    نشر أي تحديث قبل إتمام اختبارات الجهاز الفعلي.
+
+  [ج] خطوات البناء والاختبار الإلزامية على جهاز Android فعلي قبل النشر:
+    1. بناء النسخة الموقّعة بنفس مفتاح التوقيع الحالي دون تغييره عبر GitHub Actions
+       (.github/workflows/build-android-apk.yml) أو جهاز بناء محلي:
+         cd android-app
+         gradle :app:testDebugUnitTest :app:testReleaseUnitTest
+         gradle :app:assembleRelease
+       (أو تشغيل ./scripts/build-verify-release.sh مع متغيرات التوقيع الحالية).
+    2. تثبيت APK على جهاز Android فعلي عبر adb install -r وإجراء قائمة الاختبار التالية:
+       [ ] الموقع داخل Chrome: فتح /qr-scan وتشغيل الكاميرا — يعمل كما هو دون أي تغيير.
+       [ ] داخل APK: فتح صفحة QR Login (/qr-scan) والضغط على «فتح الكاميرا» -> تظهر
+           نافذة صلاحية الكاميرا من نظام Android -> عند القبول يظهر بث الكاميرا فوراً
+           داخل عنصر video ويمسح رمز QR بنجاح.
+       [ ] الرفض وإعادة المنح: رفض الصلاحية في المرة الأولى -> تظهر رسالة الموقع الإرشادية
+           دون تعطل -> الضغط مجدداً على «فتح الكاميرا» وقبول الصلاحية -> تفتح الكاميرا.
+       [ ] الرفض الدائم: رفض الصلاحية مرتين -> تظهر نافذة «فتح إعدادات التطبيق» -> تفعيل
+           الكاميرا من إعدادات النظام والعودة للتطبيق -> الكاميرا تعمل فوراً.
+       [ ] الإغلاق وإعادة الفتح ودورة الحياة: الضغط على «إيقاف الكاميرا» وإعادة فتحها،
+           ومغادرة صفحة QR للرئيسية ثم العودة إليها، وتصغير التطبيق للخلفية والعودة إليه
+           دون تعليق أو شاشة سوداء.
+       [ ] الكاميرا الخلفية والأمامية: التحقق من عمل الكاميرا الخلفية افتراضياً على الهاتف،
+           وعمل الكاميرا الأمامية على الأجهزة التي تملك كاميرا أمامية فقط.
+       [ ] التحقق من استمرار عمل تسجيل الدخول عبر Google والبريد الإلكتروني داخل APK.
+
+================================================================================
+نهاية التقرير — DABERHA AI Android WebView Camera Fix
+================================================================================

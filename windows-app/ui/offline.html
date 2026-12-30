@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>استعادة الاتصال — DABERHA AI Desktop</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg-1: #040b1a;
+        --bg-2: #071631;
+        --card: rgba(11, 23, 46, 0.92);
+        --border: rgba(56, 189, 248, 0.25);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #2563eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        min-height: 100vh;
+        background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+          linear-gradient(155deg, var(--bg-1) 0%, var(--bg-2) 100%);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, -apple-system, Tahoma, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        width: min(520px, 100%);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 28px;
+        text-align: center;
+        box-shadow: 0 24px 64px -24px rgba(14, 165, 233, 0.35);
+      }
+      .icon {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 16px;
+        border-radius: 18px;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent);
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 21px;
+        font-weight: 800;
+      }
+      p {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+      .en-sub {
+        direction: ltr;
+        font-size: 13px;
+        color: rgba(148, 163, 184, 0.85);
+        margin-bottom: 22px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 20px;
+      }
+      button,
+      a.btn {
+        appearance: none;
+        border: none;
+        cursor: pointer;
+        text-decoration: none;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 12px 22px;
+        border-radius: 12px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.15s ease, transform 0.15s ease;
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #0ea5e9, #2563eb);
+        color: #ffffff;
+      }
+      .btn-secondary {
+        background: rgba(255, 255, 255, 0.06);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+      }
+      button:hover,
+      a.btn:hover {
+        opacity: 0.92;
+      }
+      .meta {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 14px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .meta a {
+        color: var(--accent);
+        text-decoration: none;
+        font-family: Consolas, ui-monospace, monospace;
+        direction: ltr;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="icon" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="2" y1="2" x2="22" y2="22"></line>
+          <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+          <path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path>
+          <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path>
+          <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path>
+          <path d="M5 13a10 10 0 0 1 5.24-2.76"></path>
+          <line x1="12" y1="20" x2="12.01" y2="20"></line>
+        </svg>
+      </div>
+      <h1>تعذّر الاتصال بخدمات DABERHA AI</h1>
+      <p id="reason-ar">
+        تأكد من اتصالك بالإنترنت أو من عدم حظر جدار الحماية للاتصال الآمن (HTTPS). حسابك ومحادثاتك محفوظة بأمان، وسيعود التطبيق تلقائياً فور توفر الشبكة.
+      </p>
+      <p class="en-sub">
+        Unable to reach DABERHA AI over HTTPS. Check your network connection and retry — your account and chats remain safely preserved.
+      </p>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="retry-btn">إعادة المحاولة · Retry</button>
+        <a class="btn btn-secondary" href="https://daberha-ai.ai.studio/" target="_blank" rel="noopener noreferrer">
+          فتح عبر المتصفح
+        </a>
+      </div>
+      <div class="meta">
+        <span>DABERHA AI Desktop v1.0.0 · Windows 10 / 11 (x64)</span>
+        <a href="mailto:daberha.ai.support@gmail.com">daberha.ai.support@gmail.com</a>
+      </div>
+    </main>
+    <script>
+      const retryBtn = document.getElementById('retry-btn');
+      function retryNow() {
+        window.location.replace('index.html');
+      }
+      if (retryBtn) {
+        retryBtn.addEventListener('click', retryNow);
+      }
+      window.addEventListener('online', () => {
+        window.setTimeout(retryNow, 400);
+      });
+    </script>
+  </body>
+</html>

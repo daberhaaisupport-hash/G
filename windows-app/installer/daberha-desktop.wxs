@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="DABERHA AI Desktop"
+    Language="1033"
+    Version="1.0.0"
+    Manufacturer="DABERHA AI"
+    UpgradeCode="8F4E2B61-5C9A-4D7E-A2C3-9E1B6F4A1001"
+  >
+    <Package
+      InstallerVersion="405"
+      Compressed="yes"
+      InstallScope="perUser"
+      Platform="x64"
+      Description="DABERHA AI Desktop 1.0.0 — Official Windows x64 Installer"
+      Comments="https://daberha-ai.ai.studio/ | daberha.ai.support@gmail.com"
+    />
+
+    <MajorUpgrade
+      DowngradeErrorMessage="A newer version of DABERHA AI Desktop is already installed."
+      AllowSameVersionUpgrades="yes"
+    />
+
+    <Media Id="1" Cabinet="daberha.cab" EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="DaberhaAppIcon.ico" SourceFile="../src-tauri/icons/icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DaberhaAppIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="mailto:daberha.ai.support@gmail.com" />
+    <Property Id="ARPURLINFOABOUT" Value="https://daberha-ai.ai.studio/" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="DABERHA AI Desktop">
+            <Component Id="MainExecutable" Guid="B72A4D10-63E4-4F81-9E2B-1C8D3E5F2001" Win64="yes">
+              <File
+                Id="DaberhaDesktopExe"
+                Name="daberha-ai-desktop.exe"
+                Source="../src-tauri/target/x86_64-pc-windows-gnu/release/daberha-ai-desktop.exe"
+                KeyPath="yes"
+              />
+              <File
+                Id="DaberhaIconFile"
+                Name="icon.ico"
+                Source="../src-tauri/icons/icon.ico"
+              />
+              <RegistryKey Root="HKCU" Key="Software\Classes\daberha">
+                <RegistryValue Type="string" Value="URL:DABERHA AI Protocol" />
+                <RegistryValue Name="URL Protocol" Type="string" Value="" />
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\Classes\daberha\DefaultIcon">
+                <RegistryValue Type="string" Value="[INSTALLDIR]daberha-ai-desktop.exe,0" />
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\Classes\daberha\shell\open\command">
+                <RegistryValue Type="string" Value="&quot;[INSTALLDIR]daberha-ai-desktop.exe&quot; &quot;%1&quot;" />
+              </RegistryKey>
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppProgramMenuDir" Name="DABERHA AI">
+          <Component Id="StartMenuShortcut" Guid="B72A4D10-63E4-4F81-9E2B-1C8D3E5F2002" Win64="yes">
+            <Shortcut
+              Id="DaberhaStartMenuShortcut"
+              Name="DABERHA AI Desktop"
+              Description="Official DABERHA AI Desktop Application"
+              Target="[INSTALLDIR]daberha-ai-desktop.exe"
+              WorkingDirectory="INSTALLDIR"
+              Icon="DaberhaAppIcon.ico"
+            />
+            <RemoveFolder Id="RemoveAppProgramMenuDir" On="uninstall" />
+            <RegistryValue
+              Root="HKCU"
+              Key="Software\DABERHA AI\Desktop"
+              Name="StartMenuInstalled"
+              Type="integer"
+              Value="1"
+              KeyPath="yes"
+            />
+          </Component>
+        </Directory>
+      </Directory>
+
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="B72A4D10-63E4-4F81-9E2B-1C8D3E5F2003" Win64="yes">
+          <Shortcut
+            Id="DaberhaDesktopShortcut"
+            Name="DABERHA AI Desktop"
+            Description="Official DABERHA AI Desktop Application"
+            Target="[INSTALLDIR]daberha-ai-desktop.exe"
+            WorkingDirectory="INSTALLDIR"
+            Icon="DaberhaAppIcon.ico"
+          />
+          <RegistryValue
+            Root="HKCU"
+            Key="Software\DABERHA AI\Desktop"
+            Name="DesktopShortcutInstalled"
+            Type="integer"
+            Value="1"
+            KeyPath="yes"
+          />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Feature Id="DefaultFeature" Title="DABERHA AI Desktop" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Product>
+</Wix>

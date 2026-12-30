@@ -1,0 +1,2 @@
+7dacea44592747066a8c7b584d1831a21101cccb6ed27a068ee03e03c06e82fc  DABERHA_AI_1.0.5.apk
+b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc  server-releases/daberha-ai-v1.0.4.apk.bin

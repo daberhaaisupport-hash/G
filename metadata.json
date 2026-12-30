@@ -1,0 +1,6 @@
+{
+  "name": "دبّرها AI",
+  "description": "منصة ذكاء اصطناعي عربية متكاملة تجمع المساعد الذكي ومختبر الصور واستوديو الفيديو ومولد البرومبتات ومساعد البرمجة والمزيد في مكان واحد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

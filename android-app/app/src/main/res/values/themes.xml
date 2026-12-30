@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DaberhaAI" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/daberha_bg</item>
+        <item name="android:statusBarColor">@color/daberha_bg</item>
+        <item name="android:navigationBarColor">@color/daberha_bg</item>
+        <item name="android:colorPrimary">@color/daberha_sky</item>
+        <item name="android:colorAccent">@color/daberha_sky</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.DaberhaAI.Splash" parent="Theme.DaberhaAI">
+        <item name="android:windowBackground">@color/daberha_bg</item>
+    </style>
+</resources>

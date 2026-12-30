@@ -1,0 +1,55 @@
+{
+  "binaryFile": "daberha-ai-v1.0.5.apk.bin",
+  "version": "1.0.5",
+  "versionCode": 6,
+  "packageName": "ai.daberha.android",
+  "fileName": "DABERHA_AI_1.0.5.apk",
+  "fileSizeBytes": 899001,
+  "sha256": "7dacea44592747066a8c7b584d1831a21101cccb6ed27a068ee03e03c06e82fc",
+  "signingCertSha256": "A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE",
+  "minAndroidVersion": "Android 8.0+",
+  "updatedAtIso": "2026-12-22T20:23:12.000Z",
+  "changelog": [
+    "إصلاح الميكروفون وتحويل الصوت العربي إلى نص داخل مربع المحادثة عبر جسر WebSpeechBridge ودعم SpeechRecognition وwebkitSpeechRecognition",
+    "توحيد وفصل دورة صلاحيات الميكروفون (RECORD_AUDIO) والكاميرا (CAMERA) بنوافذ أذونات Android الرسمية ومعالجة الرفض المؤقت والدائم مع زر فتح إعدادات التطبيق",
+    "الحفاظ الكامل على عمل الكاميرا ومسح QR Login وتسجيل الدخول وGoogle OAuth وجميع ميزات التطبيق",
+    "موقّع بنفس شهادة Release الرسمية للإصدارين 1.0.4 و1.0.3 (RSA 4096-bit) لتحديث مباشر سلس دون حذف التطبيق أو فقدان البيانات"
+  ],
+  "changelogEn": [
+    "Fixed microphone & Arabic voice-to-text chat input via WebSpeechBridge with SpeechRecognition and webkitSpeechRecognition support",
+    "Unified and isolated CAMERA and RECORD_AUDIO runtime permission lifecycles with official Android prompts, denial feedback, and App Settings shortcut on permanent denial",
+    "Preserved camera access, QR Quick Login, Google OAuth, and all account & subscription features",
+    "Signed with the exact same RSA 4096-bit release key as v1.0.4 & v1.0.3 for seamless in-place updates without losing data or settings"
+  ],
+  "previousReleases": [
+    {
+      "version": "1.0.4",
+      "versionCode": 5,
+      "binaryFile": "daberha-ai-v1.0.4.apk.bin",
+      "fileName": "DABERHA_AI_1.0.4.apk",
+      "fileSizeBytes": 886713,
+      "sha256": "b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc",
+      "updatedAtIso": "2026-12-22T16:16:00.000Z",
+      "archivedManifest": "archive/release-manifest-1.0.4.json"
+    },
+    {
+      "version": "1.0.3",
+      "versionCode": 4,
+      "binaryFile": "daberha-ai-v1.0.3.apk.bin",
+      "fileName": "daberha-ai-v1.0.3.apk",
+      "fileSizeBytes": 2316217,
+      "sha256": "07a0dc74b17ac49b9a20fc7e2e7189ad44447172ac52b7d9c0da4cd39ddcfd16",
+      "updatedAtIso": "2026-12-19T20:15:00.000Z",
+      "archivedManifest": "archive/release-manifest-1.0.3.json"
+    },
+    {
+      "version": "1.0.2",
+      "versionCode": 3,
+      "binaryFile": "daberha-ai-v1.0.2.apk.bin",
+      "fileName": "daberha-ai-v1.0.2.apk",
+      "fileSizeBytes": 2295737,
+      "sha256": "79624bc6eda61b8c72f444cc6122f7f589ea6bc52f0c2842c336ad73affd93f3",
+      "archivedManifest": "archive/release-manifest-1.0.2.json"
+    }
+  ]
+}

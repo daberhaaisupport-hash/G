@@ -1,0 +1,155 @@
+================================================================================
+DABERHA AI — Android Release Build & Verification Report (v1.0.5)
+================================================================================
+Build Timestamp (UTC): 2026-12-22T20:23:12Z
+Release Status       : LOCAL RELEASE BUILD READY FOR DEVICE TESTING (NOT PUBLISHED)
+Published Site State : v1.0.4 UNTOUCHED on /download (server-releases/daberha-ai-v1.0.4.apk.bin)
+
+--------------------------------------------------------------------------------
+1. RELEASE METADATA & ARTIFACT INTEGRITY
+--------------------------------------------------------------------------------
+Output File          : DABERHA_AI_1.0.5.apk
+File Size            : 899,001 bytes (877.93 KB / 0.86 MB)
+APK SHA-256          : 7dacea44592747066a8c7b584d1831a21101cccb6ed27a068ee03e03c06e82fc
+Application ID       : ai.daberha.android
+versionName          : 1.0.5
+versionCode          : 6
+minSdkVersion        : 26 (Android 8.0 Oreo+)
+targetSdkVersion     : 35 (Android 15)
+compileSdkVersion    : 35
+Build Type           : Release (BuildConfig.DEBUG = false, d8 --release --min-api 26)
+Zip Alignment        : PASS (zipalign -c -p 4 verified; resources.arsc ZIP_STORED / uncompressed)
+DEX Footprint        : classes.dex = 2,113,280 bytes raw / 645,357 bytes compressed (25 APK entries)
+
+--------------------------------------------------------------------------------
+2. SIGNING KEY & UPGRADE COMPATIBILITY (1.0.3 / 1.0.4 -> 1.0.5)
+--------------------------------------------------------------------------------
+Key Source           : Existing local encrypted signing vault (read-only decryption; no new key generated)
+Key Alias            : daberha-release
+Key Algorithm        : RSA 4096-bit
+Signer Subject DN    : CN=DABERHA AI, OU=Mobile, O=DABERHA AI, L=Baghdad, C=IQ
+Cert SHA-256 (1.0.5) : A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE
+Cert SHA-256 (1.0.4) : A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE
+Cert SHA-256 (1.0.3) : A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE
+Cert Fingerprint     : EXACT MATCH with 1.0.3 & 1.0.4
+Cert SHA-1           : d41b491b22d922c162bf9e6fe17ffa938b9df274
+Public Key SHA-256   : bea307fc7a8b699802c891d78fa0cdc7f65c39e28e5f30281fd544397e290416
+Signature Schemes    : v1 (JAR) = PASS | v2 = PASS | v3 = PASS (apksigner verify --verbose)
+In-Place Upgrade     : Compatible (same package ai.daberha.android, same signing key, versionCode 6 > 5 > 4)
+Secrets Hygiene      : Temporary decrypted keystore/pass files created with mode 0600 inside mktemp dir
+                       and immediately destroyed via shell trap; zero secrets printed to logs.
+
+--------------------------------------------------------------------------------
+3. MANIFEST PERMISSIONS, SECURITY FLAGS & DEEP LINKS (aapt2 dump verified)
+--------------------------------------------------------------------------------
+Declared Permissions:
+  - android.permission.INTERNET
+  - android.permission.ACCESS_NETWORK_STATE
+  - android.permission.CAMERA
+  - android.permission.RECORD_AUDIO
+  - android.permission.MODIFY_AUDIO_SETTINGS
+
+Optional Hardware Features (app installable even without specific hardware):
+  - android.hardware.camera (required=false)
+  - android.hardware.camera.autofocus (required=false)
+  - android.hardware.camera.front (required=false)
+  - android.hardware.microphone (required=false)
+
+Speech Service Queries (<queries>):
+  - android.speech.RecognitionService
+  - android.speech.action.RECOGNIZE_SPEECH
+
+Security & App Flags:
+  - android:debuggable           : NOT SET (release)
+  - android:usesCleartextTraffic : false
+  - android:allowBackup          : false
+  - Primary HTTPS Origin         : https://daberha-ai.ai.studio/
+
+OAuth & App Link Intent Filters:
+  - Custom Scheme Callback       : daberha://auth/callback
+  - Verified HTTPS App Link      : https://daberha-ai.ai.studio/auth/mobile-complete (autoVerify=true)
+
+--------------------------------------------------------------------------------
+4. CAMERA & MICROPHONE IMPLEMENTATION INSPECTION (VERIFIED IN COMPILED DEX)
+--------------------------------------------------------------------------------
+Compiled classes confirmed present in classes.dex via dexdump:
+  - ai.daberha.android.MainActivity
+  - ai.daberha.android.WebViewPermissionPolicy
+  - ai.daberha.android.MediaRequestLane
+  - ai.daberha.android.RuntimePermissionOutcome
+  - ai.daberha.android.WebViewMediaDecision
+  - ai.daberha.android.WebViewMediaPermissionEvaluation
+  - ai.daberha.android.WebSpeechBridge
+  - ai.daberha.android.UrlSecurityPolicy
+  - ai.daberha.android.AppUpdateMonitor
+  - ai.daberha.android.Api30WindowHelper
+  - ai.daberha.android.Api33WebViewHelper
+  - ai.daberha.android.BuildConfig
+
+Verified Camera & Microphone Architecture:
+  1. Strict Trusted-Origin Enforcement:
+     - RESOURCE_VIDEO_CAPTURE and RESOURCE_AUDIO_CAPTURE are ONLY evaluated on
+       trusted DABERHA AI HTTPS origin (https://daberha-ai.ai.studio).
+     - Untrusted origins and non-HTTPS schemes are automatically denied.
+  2. Isolated Runtime Permission Lifecycles:
+     - Camera Lane   (REQ_CAMERA_PERMISSION = 1002): requests CAMERA only.
+     - Audio Lane    (REQ_AUDIO_PERMISSION = 1003): requests RECORD_AUDIO only.
+     - Combined Lane (REQ_COMBINED_MEDIA_PERMISSION = 1005): requests CAMERA + RECORD_AUDIO.
+     - Duplicate runtime dialog guard prevents stacked Android permission popups.
+     - onPermissionRequestCanceled clears pending requests safely across all lanes.
+  3. Denial & Permanent-Denial UX (Arabic):
+     - Temporary denial: denies pending WebView PermissionRequest (no hang) and shows
+       clear Arabic Toast message for Camera or Microphone respectively.
+     - Permanent denial ("Don't ask again"): displays Arabic AlertDialog with direct
+       button to open Android App Settings (ACTION_APPLICATION_DETAILS_SETTINGS).
+  4. Voice-to-Text Bridge (WebSpeechBridge):
+     - Injects W3C-compatible SpeechRecognition / webkitSpeechRecognition polyfill
+       strictly on trusted HTTPS pages when WebView lacks native SpeechRecognition.
+     - Routes speech capture through native Android SpeechRecognizer with
+       RecognizerIntent fallback and strict RECORD_AUDIO runtime permission lifecycle.
+     - Delivers Arabic transcribed text cleanly to chat input via __daberhaSpeechDispatch
+       and maps denial cleanly to standard Web Speech 'not-allowed' error.
+
+--------------------------------------------------------------------------------
+5. AUTOMATED VERIFICATION & TESTS EXECUTED IN THIS ENVIRONMENT
+--------------------------------------------------------------------------------
+[PASS] Resource & Manifest Link   : aapt2 compile + aapt2 link (API 35, v1.0.5 / code 6)
+[PASS] Kotlin & Java Compilation  : javac --release 17 + kotlinc -jvm-target 17 (0 errors)
+[PASS] Release DEX Compilation    : d8 --release --min-api 26 (0 errors)
+[PASS] Zip Alignment & Android R+ : zipalign -c -p 4 + uncompressed resources.arsc verified
+[PASS] APK Signature Verification : apksigner verify --min-sdk-version 21 --verbose (v1+v2+v3 PASS)
+[PASS] Cert Fingerprint Match     : Exact match between 1.0.5, 1.0.4, and 1.0.3
+[PASS] Kotlin JUnit 4 Unit Tests  : 20 / 20 tests PASSED (UrlSecurityPolicyTest + WebViewPermissionPolicyTest)
+[PASS] API 26 Bytecode Safety     : javap on MainActivity confirmed zero API 30+/33+ types in fields/signatures
+[PASS] JS WebSpeech Shim Test     : PASS (HTTPS-only guard + SpeechRecognition/webkitSpeechRecognition +
+                                    Arabic transcript delivery + not-allowed denial handling)
+[PASS] Published 1.0.4 Untouched  : server-releases/daberha-ai-v1.0.4.apk.bin (886,713 bytes,
+                                    SHA-256 b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc)
+                                    and server-releases/release-manifest.json (v1.0.4) verified unchanged.
+
+--------------------------------------------------------------------------------
+6. TESTS NOT EXECUTED IN THIS ENVIRONMENT (REQUIRE REAL ANDROID DEVICE / EMULATOR)
+--------------------------------------------------------------------------------
+This build container does not have a physical Android device, Android Emulator/AVD,
+or live camera/microphone hardware. The following interactive checks were NOT executed
+here and MUST be verified directly on an Android phone before deciding to publish 1.0.5:
+
+  1. Direct in-place installation upgrade over an existing installed DABERHA AI 1.0.4
+     APK on a real phone (verifying user login session and settings persist intact).
+  2. Live Android OS runtime permission popups on real Android devices (both Android 8-10
+     and Android 13-15):
+     - Tapping Microphone button -> official Android RECORD_AUDIO popup -> Allow / Deny /
+       Permanent Deny -> "Open App Settings" dialog flow.
+     - Tapping Camera / QR Login -> official Android CAMERA popup -> Allow / Deny /
+       Permanent Deny -> "Open App Settings" dialog flow.
+     - Confirming Camera and Microphone permissions remain independent.
+  3. Live physical microphone voice capture in Arabic (ar-IQ / ar-SA) -> confirming real
+     spoken Arabic text appears inside the chat input box and sends normally.
+  4. Live physical rear/front camera feed and QR Login scanning inside WebView.
+  5. Live Google OAuth sign-in roundtrip (Chrome Custom Tab / external browser ->
+     daberha://auth/callback or https://daberha-ai.ai.studio/auth/mobile-complete)
+     and subscription/account screens on the device.
+
+================================================================================
+END OF REPORT
+================================================================================

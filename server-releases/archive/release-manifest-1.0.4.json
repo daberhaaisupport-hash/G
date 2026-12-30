@@ -1,0 +1,44 @@
+{
+  "binaryFile": "daberha-ai-v1.0.4.apk.bin",
+  "version": "1.0.4",
+  "versionCode": 5,
+  "packageName": "ai.daberha.android",
+  "fileName": "DABERHA_AI_1.0.4.apk",
+  "fileSizeBytes": 886713,
+  "sha256": "b4b95b6da5dbfda44f869766e3e23fbda0fd45b8571b96685d1b83b013e1c6fc",
+  "signingCertSha256": "A6:D6:88:02:80:99:8D:00:95:25:51:D1:E5:8B:87:32:78:BA:C9:CE:13:64:5C:C5:E5:C0:C4:E9:C2:02:D6:CE",
+  "minAndroidVersion": "Android 8.0+",
+  "updatedAtIso": "2026-12-22T16:16:00.000Z",
+  "changelog": [
+    "إصلاح الكاميرا وتحسين دعم QR Login داخل تطبيق Android WebView بشكل كامل ومستقر",
+    "ربط صلاحية الكاميرا في نظام Android (Runtime CAMERA Permission) مع طلب WebChromeClient.onPermissionRequest لموارد VIDEO_CAPTURE عبر النطاق الرسمي الموثوق فقط (https://daberha-ai.ai.studio)",
+    "معالجة رفض الإذن وإلغاء الطلب (onPermissionRequestCanceled) وتقديم توجيه واضح لفتح إعدادات التطبيق عند الرفض الدائم",
+    "موقّع بنفس شهادة Release الرسمية للإصدار 1.0.3 (RSA 4096-bit) لتحديث مباشر سلس دون حذف التطبيق أو فقدان البيانات"
+  ],
+  "changelogEn": [
+    "Fixed camera permissions and improved QR Login scanning inside Android WebView",
+    "Synchronized Android Runtime CAMERA permission with WebChromeClient.onPermissionRequest for VIDEO_CAPTURE strictly on trusted HTTPS origin (https://daberha-ai.ai.studio)",
+    "Added proper handling for permission denial and onPermissionRequestCanceled with clear guidance to App Settings when permanently denied",
+    "Signed with the same official 1.0.3 RSA 4096-bit release key for seamless in-place updates without losing user data or settings"
+  ],
+  "previousReleases": [
+    {
+      "version": "1.0.3",
+      "versionCode": 4,
+      "binaryFile": "daberha-ai-v1.0.3.apk.bin",
+      "fileName": "daberha-ai-v1.0.3.apk",
+      "fileSizeBytes": 2316217,
+      "sha256": "07a0dc74b17ac49b9a20fc7e2e7189ad44447172ac52b7d9c0da4cd39ddcfd16",
+      "archivedManifest": "archive/release-manifest-1.0.3.json"
+    },
+    {
+      "version": "1.0.2",
+      "versionCode": 3,
+      "binaryFile": "daberha-ai-v1.0.2.apk.bin",
+      "fileName": "daberha-ai-v1.0.2.apk",
+      "fileSizeBytes": 2295737,
+      "sha256": "79624bc6eda61b8c72f444cc6122f7f589ea6bc52f0c2842c336ad73affd93f3",
+      "archivedManifest": "archive/release-manifest-1.0.2.json"
+    }
+  ]
+}

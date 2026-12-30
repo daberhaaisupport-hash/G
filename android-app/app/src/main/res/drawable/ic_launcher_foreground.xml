@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer chamfered frame inside Android 66dp safe zone -->
+    <path
+        android:fillColor="#0B1122"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.4"
+        android:pathData="M34,26 L74,26 Q82,26 82,34 L82,74 Q82,82 74,82 L34,82 Q26,82 26,74 L26,34 Q26,26 34,26 Z" />
+    <!-- Neural Diamond Prism Outline -->
+    <path
+        android:strokeColor="#6366F1"
+        android:strokeWidth="2.8"
+        android:strokeLineJoin="round"
+        android:pathData="M54,34 L70,54 L54,74 L38,54 Z" />
+    <!-- Inner Crystal Core -->
+    <path
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.92"
+        android:pathData="M54,42 L63,54 L54,66 L45,54 Z" />
+    <path
+        android:fillColor="#8B5CF6"
+        android:fillAlpha="0.65"
+        android:pathData="M54,42 L63,54 L54,54 Z" />
+    <!-- Precision Vertex Nodes -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,31 A3,3 0 1,1 53.99,31 Z" />
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M70,51 A3,3 0 1,1 69.99,51 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M38,51 A3,3 0 1,1 37.99,51 Z" />
+</vector>

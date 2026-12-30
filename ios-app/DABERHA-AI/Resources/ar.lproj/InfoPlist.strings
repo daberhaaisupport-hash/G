@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "DABERHA AI";
+"CFBundleName" = "DABERHA AI";
+"NSCameraUsageDescription" = "يحتاج تطبيق DABERHA AI إلى إذن الكاميرا لمسح رموز QR لتسجيل الدخول والتقاط الصور لتحليلها ورفعها داخل المحادثات.";
+"NSMicrophoneUsageDescription" = "يحتاج تطبيق DABERHA AI إلى إذن الميكروفون لإجراء المحادثات الصوتية وتحويل صوتك إلى نص داخل مربع المحادثة.";
+"NSSpeechRecognitionUsageDescription" = "يستخدم تطبيق DABERHA AI تقنية التعرف على الكلام لتحويل رسائلك الصوتية بالعربية والإنجليزية واللغات الأخرى إلى نص بدقة عالية.";
+"NSPhotoLibraryUsageDescription" = "يحتاج تطبيق DABERHA AI إلى الوصول لمكتبة الصور لإرفاق الصور والملفات في محادثات وأدوات الذكاء الاصطناعي.";
+"NSPhotoLibraryAddUsageDescription" = "يحتاج تطبيق DABERHA AI إلى إذن حفظ الصور والمخرجات المولّدة بالذكاء الاصطناعي في معرض الصور.";

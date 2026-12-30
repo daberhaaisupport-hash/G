@@ -1,0 +1,181 @@
+================================================================================
+DABERHA AI — ANDROID 1.0.4 CAMERA PERMISSION & RELEASE PREPARATION REPORT
+================================================================================
+Product:         DABERHA AI – دبرها AI
+Official URL:    https://daberha-ai.ai.studio/
+Application ID:  ai.daberha.android
+Target Release:  versionName = 1.0.4 | versionCode = 5
+Target APK Name: DABERHA_AI_1.0.4.apk
+Signing Policy:  MUST use the EXACT SAME release keystore/key as 1.0.3 (UNCHANGED)
+Publish Status:  NOT PUBLISHED (Awaiting real build/signing + physical device verification + user approval)
+================================================================================
+
+1. ROOT CAUSE ANALYSIS (WHY CAMERA WORKED IN CHROME BUT FAILED IN APK 1.0.3)
+--------------------------------------------------------------------------------
+Observed error inside Android APK 1.0.3:
+  "تعذّر فتح الكاميرا – تم رفض إذن الكاميرا في المتصفح"
+
+Confirmed root causes in Android WebView layer (website camera/QR code in
+`src/components/QrCameraScannerView.tsx` worked properly in Chrome and was NOT modified):
+  1) Missing Manifest declaration:
+     `android-app/app/src/main/AndroidManifest.xml` originally lacked
+     `<uses-permission android:name="android.permission.CAMERA" />` and optional
+     camera `<uses-feature ... android:required="false" />` declarations.
+  2) Missing WebChromeClient permission handling:
+     `MainActivity.kt` did not override `onPermissionRequest(PermissionRequest)`
+     or `onPermissionRequestCanceled(PermissionRequest)`. Android WebView's
+     default implementation immediately calls `request.deny()`, rejecting
+     `navigator.mediaDevices.getUserMedia(...)` with `NotAllowedError` before
+     Android ever displayed a runtime CAMERA prompt.
+  3) Missing Android Runtime Permission coupling:
+     No `checkSelfPermission(Manifest.permission.CAMERA)`,
+     `requestPermissions(...)`, or `onRequestPermissionsResult(...)` coupling
+     existed to bridge Android OS CAMERA authorization with WebView
+     `PermissionRequest.RESOURCE_VIDEO_CAPTURE`.
+  4) Edge case hardened during this audit (`WebViewPermissionPolicy.kt`):
+     `extractOriginCandidate(...)` was added so even if `webView.url` contains
+     Arabic or unescaped characters in its path/query (e.g.,
+     `/auth/qr-scan?label=مسح QR`), origin validation extracts `scheme://authority`
+     cleanly without throwing `URISyntaxException` while still strictly rejecting
+     non-HTTPS schemes, non-443 ports, embedded credentials, and untrusted hosts.
+
+2. FILES INSPECTED & MODIFIED (ANDROID PROJECT ONLY)
+--------------------------------------------------------------------------------
+Inspected:
+  - android-app/app/src/main/AndroidManifest.xml
+  - android-app/app/src/main/java/ai/daberha/android/MainActivity.kt
+  - android-app/app/src/main/java/ai/daberha/android/WebViewPermissionPolicy.kt
+  - android-app/app/src/main/java/ai/daberha/android/UrlSecurityPolicy.kt
+  - android-app/app/src/main/res/values/strings.xml
+  - android-app/app/src/main/res/layout/activity_main.xml
+  - android-app/app/src/main/res/xml/network_security_config.xml
+  - android-app/app/src/test/java/ai/daberha/android/WebViewPermissionPolicyTest.kt
+  - android-app/app/build.gradle.kts
+  - android-app/scripts/build-verify-release.sh
+  - .github/workflows/build-android-apk.yml
+  - src/components/QrCameraScannerView.tsx (audited read-only; unchanged)
+
+Modified in this repair:
+  - android-app/app/src/main/AndroidManifest.xml
+      * Declares `android.permission.CAMERA`
+      * Declares optional `camera`, `camera.autofocus`, `camera.front` (`required="false"`)
+      * Keeps `android:usesCleartextTraffic="false"` and existing intent-filters intact
+  - android-app/app/src/main/java/ai/daberha/android/WebViewPermissionPolicy.kt
+      * Strictly permits ONLY `PermissionRequest.RESOURCE_VIDEO_CAPTURE`
+      * Enforces trusted HTTPS origin (`primaryHost` or explicit subdomain, port 443,
+        zero `userInfo`) on BOTH `request.origin` and top-level `webView.url`
+      * Strictly denies external domains, lookalike domains, `http://`, `file://`,
+        `about:blank`, `data:`, `javascript:`, and audio/MIDI resources
+      * Hardened `extractOriginCandidate(...)` for Unicode/query paths
+  - android-app/app/src/main/java/ai/daberha/android/MainActivity.kt
+      * Updated header to v1.0.4
+      * Implements `WebChromeClient.onPermissionRequest` & `onPermissionRequestCanceled`
+      * Implements `getDefaultVideoPoster()` returning 1x1 transparent Bitmap
+      * Checks `Manifest.permission.CAMERA` live on every request; triggers official
+        Android Runtime permission dialog when not yet granted
+      * Couples `onRequestPermissionsResult` with pending `PermissionRequest`,
+        re-verifying trusted HTTPS origin before granting ONLY `RESOURCE_VIDEO_CAPTURE`
+      * Handles temporary denial cleanly (calls `request.deny()`)
+      * Handles permanent denial (`explicitlyDenied && !shouldShowRequestPermissionRationale`)
+        with Arabic AlertDialog opening App Settings (`Settings.ACTION_APPLICATION_DETAILS_SETTINGS`)
+        so user can enable Camera without reinstalling the app
+      * Guards `webView.onPause()` with `!isAwaitingCameraPermissionDialog` so WebView
+        stays responsive while Android's permission dialog is on screen
+      * Properly cleans up pending camera requests on `onPageStarted`,
+        `recoverFromCrashedWebView`, and `onDestroy`
+      * Zero `@JavascriptInterface` bridges added; SSL error handling strictly calls `handler.cancel()`
+  - android-app/app/src/main/res/values/strings.xml
+      * Arabic strings for camera permission dialog & App Settings prompt
+  - android-app/app/src/test/java/ai/daberha/android/WebViewPermissionPolicyTest.kt
+      * 7 JUnit 4 unit tests covering trusted HTTPS origin, subdomain/port 443,
+        video-only filtering, audio/empty denial, 13 untrusted/lookalike origins,
+        untrusted top-level page denial, and `/auth/qr-scan` Unicode query path
+  - android-app/app/build.gradle.kts
+      * Bumped default `APP_VERSION_NAME` to `1.0.4` and `APP_VERSION_CODE` to `5`
+      * Preserved `applicationId = "ai.daberha.android"` and `signingConfigs` 100% UNCHANGED
+  - android-app/scripts/build-verify-release.sh
+      * Bumped defaults to `1.0.4` / `5` and outputs `dist-artifacts/DABERHA_AI_1.0.4.apk`
+        plus `DABERHA_AI_1.0.4.apk.sha256` with `apksigner` & `aapt2` checks
+  - .github/workflows/build-android-apk.yml
+      * Bumped defaults to `1.0.4` / `5` and outputs `DABERHA_AI_1.0.4.apk` using the
+        EXACT SAME repository signing secrets (`ANDROID_KEYSTORE_BASE64`, etc.)
+
+3. HONEST BUILD, SIGNING & ENVIRONMENT STATUS (NO FABRICATED CLAIMS)
+--------------------------------------------------------------------------------
+Build / Signing Status inside this AI Studio container:  NOT BUILT / NOT SIGNED HERE
+
+Verified missing build & signing prerequisites in this Linux Node.js container:
+  - java / keytool (JDK 17):  MISSING (`shutil.which("java") == None`)
+  - javac / kotlinc:          MISSING
+  - gradle (8.9+):            MISSING
+  - Android SDK 35 (aapt2 / apksigner): MISSING (`ANDROID_HOME` & `ANDROID_SDK_ROOT` unset)
+  - adb / physical Android device:      MISSING
+  - Production release keystore (.jks) + passwords matching 1.0.3: NOT STORED IN CONTAINER
+
+Therefore:
+  - `DABERHA_AI_1.0.4.apk` has NOT been compiled or signed inside this container.
+  - No SHA-256 file hash is fabricated or claimed.
+  - `server-releases/` (`daberha-ai-v1.0.3.apk.bin` and `release-manifest.json`)
+    was NOT modified or replaced.
+
+4. VERIFICATIONS COMPLETED VS. PENDING
+--------------------------------------------------------------------------------
+[PASSED — Static & Security Verification in Container]
+  - XML well-formedness check (`xml.etree.ElementTree`):
+      * AndroidManifest.xml       -> PASS
+      * strings.xml               -> PASS
+      * activity_main.xml         -> PASS
+      * network_security_config.xml -> PASS
+  - Manifest permission & security check:
+      * `android.permission.CAMERA` present -> PASS
+      * Optional camera `<uses-feature android:required="false" />` -> PASS
+      * `usesCleartextTraffic="false"` -> PASS
+  - String-aware Kotlin delimiter & security audit:
+      * MainActivity.kt               -> PASS (braces=0, parens=0, zero @JavascriptInterface, zero SSL bypass)
+      * WebViewPermissionPolicy.kt    -> PASS (braces=0, parens=0, zero @JavascriptInterface)
+      * WebViewPermissionPolicyTest.kt -> PASS (braces=0, parens=0)
+      * UrlSecurityPolicy.kt          -> PASS (braces=0, parens=0)
+  - Gradle config check:
+      * `applicationId = "ai.daberha.android"` -> PASS
+      * `versionName = "1.0.4"`, `versionCode = 5` -> PASS
+      * Release `signingConfigs` unchanged -> PASS
+
+[PENDING — Requires JDK 17 + Gradle 8.9 + Android SDK 35 + 1.0.3 Keystore + Real Phone]
+  - Gradle JUnit execution (`:app:testDebugUnitTest :app:testReleaseUnitTest`)
+  - Signed Release APK compilation (`:app:assembleRelease`) producing `DABERHA_AI_1.0.4.apk`
+  - `apksigner verify --verbose --print-certs DABERHA_AI_1.0.4.apk` confirming exact
+    certificate SHA-256 match with `daberha-ai-v1.0.3.apk`
+  - Upgrade installation test over 1.0.3 (`adb install -r DABERHA_AI_1.0.4.apk`)
+  - Real Android phone camera tests:
+      1. First launch -> open `/auth/qr-scan` -> official Android CAMERA prompt appears
+      2. Tap Allow -> camera feed opens immediately and scans QR code
+      3. Close camera & reopen -> works cleanly without freezing/crashing
+      4. Switch front/rear camera (if triggered by page) -> works cleanly
+      5. Deny permission once -> graceful error without crash; retry prompts again
+      6. Permanent deny ("Don't ask again") -> App Settings dialog appears; enabling
+         CAMERA in Settings and returning unlocks camera without reinstalling
+      7. Google/Email login, cookies, file uploads, downloads, and existing sessions preserved
+
+5. EXACT COMMANDS TO BUILD, SIGN, VERIFY & UPGRADE-TEST APK 1.0.4
+--------------------------------------------------------------------------------
+Option A — GitHub Actions (Recommended; uses existing 1.0.3 release signing secrets):
+  Run workflow: `.github/workflows/build-android-apk.yml`
+  Inputs:
+    app_url:      https://daberha-ai.ai.studio/
+    version_name: 1.0.4
+    version_code: 5
+    build_target: release_and_debug
+
+Option B — Local / CI Host with JDK 17, Gradle 8.9+, Android SDK 35 & 1.0.3 Keystore:
+  export ANDROID_SDK_ROOT="/path/to/android-sdk"
+  export ANDROID_KEYSTORE_PATH="/secure/path/to/daberha-release-1.0.3.jks"
+  export ANDROID_KEYSTORE_PASSWORD="<same-1.0.3-store-password>"
+  export ANDROID_KEY_ALIAS="<same-1.0.3-key-alias>"
+  export ANDROID_KEY_PASSWORD="<same-1.0.3-key-password>"
+  bash android-app/scripts/build-verify-release.sh
+
+Verify upgrade compatibility over 1.0.3 BEFORE publishing:
+  apksigner verify --print-certs android-app/dist-artifacts/DABERHA_AI_1.0.4.apk
+  # Confirm SHA-256 certificate digest matches 1.0.3 EXACTLY!
+  adb install -r android-app/dist-artifacts/DABERHA_AI_1.0.4.apk
+================================================================================

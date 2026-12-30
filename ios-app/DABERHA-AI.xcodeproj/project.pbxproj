@@ -1,0 +1,517 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D10000010000000000000001 /* DaberhaAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000010000000000000001 /* DaberhaAIApp.swift */; };
+		D10000020000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000020000000000000001 /* AppDelegate.swift */; };
+		D10000030000000000000001 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000030000000000000001 /* AppConfig.swift */; };
+		D10000040000000000000001 /* LocalizationStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000040000000000000001 /* LocalizationStrings.swift */; };
+		D10000050000000000000001 /* UrlSecurityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000050000000000000001 /* UrlSecurityPolicy.swift */; };
+		D10000060000000000000001 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000060000000000000001 /* NetworkMonitor.swift */; };
+		D10000070000000000000001 /* ExternalAuthSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000070000000000000001 /* ExternalAuthSessionManager.swift */; };
+		D10000080000000000000001 /* MediaPermissionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000080000000000000001 /* MediaPermissionCoordinator.swift */; };
+		D10000090000000000000001 /* SpeechRecognitionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000090000000000000001 /* SpeechRecognitionBridge.swift */; };
+		D10000100000000000000001 /* NotificationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000100000000000000001 /* NotificationBridge.swift */; };
+		D10000110000000000000001 /* DaberhaWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000110000000000000001 /* DaberhaWebViewController.swift */; };
+		D10000120000000000000001 /* DaberhaWebContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000120000000000000001 /* DaberhaWebContainerView.swift */; };
+		D10000130000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000130000000000000001 /* ContentView.swift */; };
+		D10000140000000000000001 /* OfflineRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000140000000000000001 /* OfflineRecoveryView.swift */; };
+		D10000150000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D20000150000000000000001 /* Assets.xcassets */; };
+		D10000160000000000000001 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D20000160000000000000001 /* LaunchScreen.storyboard */; };
+		D10000170000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D40000010000000000000001 /* InfoPlist.strings */; };
+		D10000180000000000000001 /* UrlSecurityPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000200000000000000001 /* UrlSecurityPolicyTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D90000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D60000010000000000000001;
+			remoteInfo = "DABERHA-AI";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		D20000000000000000000001 /* DABERHA AI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DABERHA AI.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D20000000000000000000002 /* DABERHA-AITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "DABERHA-AITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D20000010000000000000001 /* DaberhaAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaberhaAIApp.swift; sourceTree = "<group>"; };
+		D20000020000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		D20000030000000000000001 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		D20000040000000000000001 /* LocalizationStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationStrings.swift; sourceTree = "<group>"; };
+		D20000050000000000000001 /* UrlSecurityPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UrlSecurityPolicy.swift; sourceTree = "<group>"; };
+		D20000060000000000000001 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
+		D20000070000000000000001 /* ExternalAuthSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalAuthSessionManager.swift; sourceTree = "<group>"; };
+		D20000080000000000000001 /* MediaPermissionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPermissionCoordinator.swift; sourceTree = "<group>"; };
+		D20000090000000000000001 /* SpeechRecognitionBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognitionBridge.swift; sourceTree = "<group>"; };
+		D20000100000000000000001 /* NotificationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationBridge.swift; sourceTree = "<group>"; };
+		D20000110000000000000001 /* DaberhaWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaberhaWebViewController.swift; sourceTree = "<group>"; };
+		D20000120000000000000001 /* DaberhaWebContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaberhaWebContainerView.swift; sourceTree = "<group>"; };
+		D20000130000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		D20000140000000000000001 /* OfflineRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineRecoveryView.swift; sourceTree = "<group>"; };
+		D20000150000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D20000160000000000000001 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		D20000170000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D20000180000000000000001 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D20000190000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D200001A0000000000000001 /* DABERHA-AI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "DABERHA-AI.entitlements"; sourceTree = "<group>"; };
+		D20000200000000000000001 /* UrlSecurityPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UrlSecurityPolicyTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D50000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D50000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D30000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				D30000010000000000000001 /* DABERHA-AI */,
+				D30000100000000000000001 /* DABERHA-AITests */,
+				D30000200000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D30000010000000000000001 /* DABERHA-AI */ = {
+			isa = PBXGroup;
+			children = (
+				D30000020000000000000001 /* App */,
+				D30000030000000000000001 /* Config */,
+				D30000040000000000000001 /* Security */,
+				D30000050000000000000001 /* Network */,
+				D30000060000000000000001 /* Auth */,
+				D30000070000000000000001 /* Bridges */,
+				D30000080000000000000001 /* WebView */,
+				D30000090000000000000001 /* Views */,
+				D300000A0000000000000001 /* Resources */,
+				D20000190000000000000001 /* Info.plist */,
+				D200001A0000000000000001 /* DABERHA-AI.entitlements */,
+			);
+			path = "DABERHA-AI";
+			sourceTree = "<group>";
+		};
+		D30000020000000000000001 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D20000010000000000000001 /* DaberhaAIApp.swift */,
+				D20000020000000000000001 /* AppDelegate.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		D30000030000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D20000030000000000000001 /* AppConfig.swift */,
+				D20000040000000000000001 /* LocalizationStrings.swift */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		D30000040000000000000001 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				D20000050000000000000001 /* UrlSecurityPolicy.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		D30000050000000000000001 /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				D20000060000000000000001 /* NetworkMonitor.swift */,
+			);
+			path = Network;
+			sourceTree = "<group>";
+		};
+		D30000060000000000000001 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				D20000070000000000000001 /* ExternalAuthSessionManager.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		D30000070000000000000001 /* Bridges */ = {
+			isa = PBXGroup;
+			children = (
+				D20000080000000000000001 /* MediaPermissionCoordinator.swift */,
+				D20000090000000000000001 /* SpeechRecognitionBridge.swift */,
+				D20000100000000000000001 /* NotificationBridge.swift */,
+			);
+			path = Bridges;
+			sourceTree = "<group>";
+		};
+		D30000080000000000000001 /* WebView */ = {
+			isa = PBXGroup;
+			children = (
+				D20000110000000000000001 /* DaberhaWebViewController.swift */,
+				D20000120000000000000001 /* DaberhaWebContainerView.swift */,
+			);
+			path = WebView;
+			sourceTree = "<group>";
+		};
+		D30000090000000000000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				D20000130000000000000001 /* ContentView.swift */,
+				D20000140000000000000001 /* OfflineRecoveryView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D300000A0000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D20000150000000000000001 /* Assets.xcassets */,
+				D20000160000000000000001 /* LaunchScreen.storyboard */,
+				D40000010000000000000001 /* InfoPlist.strings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		D30000100000000000000001 /* DABERHA-AITests */ = {
+			isa = PBXGroup;
+			children = (
+				D20000200000000000000001 /* UrlSecurityPolicyTests.swift */,
+			);
+			path = "DABERHA-AITests";
+			sourceTree = "<group>";
+		};
+		D30000200000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D20000000000000000000001 /* DABERHA AI.app */,
+				D20000000000000000000002 /* DABERHA-AITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D60000010000000000000001 /* DABERHA-AI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D80000020000000000000001 /* Build configuration list for PBXNativeTarget "DABERHA-AI" */;
+			buildPhases = (
+				D50000030000000000000001 /* Sources */,
+				D50000010000000000000001 /* Frameworks */,
+				D50000040000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "DABERHA-AI";
+			productName = "DABERHA AI";
+			productReference = D20000000000000000000001 /* DABERHA AI.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D60000020000000000000001 /* DABERHA-AITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D80000030000000000000001 /* Build configuration list for PBXNativeTarget "DABERHA-AITests" */;
+			buildPhases = (
+				D50000050000000000000001 /* Sources */,
+				D50000020000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D90000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = "DABERHA-AITests";
+			productName = "DABERHA-AITests";
+			productReference = D20000000000000000000002 /* DABERHA-AITests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					D60000010000000000000001 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					D60000020000000000000001 = {
+						CreatedOnToolsVersion = 15.4;
+						TestTargetID = D60000010000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = D80000010000000000000001 /* Build configuration list for PBXProject "DABERHA-AI" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ar;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ar,
+				Base,
+			);
+			mainGroup = D30000000000000000000001;
+			productRefGroup = D30000200000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D60000010000000000000001 /* DABERHA-AI */,
+				D60000020000000000000001 /* DABERHA-AITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D50000040000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D10000150000000000000001 /* Assets.xcassets in Resources */,
+				D10000160000000000000001 /* LaunchScreen.storyboard in Resources */,
+				D10000170000000000000001 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D50000030000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D10000010000000000000001 /* DaberhaAIApp.swift in Sources */,
+				D10000020000000000000001 /* AppDelegate.swift in Sources */,
+				D10000030000000000000001 /* AppConfig.swift in Sources */,
+				D10000040000000000000001 /* LocalizationStrings.swift in Sources */,
+				D10000050000000000000001 /* UrlSecurityPolicy.swift in Sources */,
+				D10000060000000000000001 /* NetworkMonitor.swift in Sources */,
+				D10000070000000000000001 /* ExternalAuthSessionManager.swift in Sources */,
+				D10000080000000000000001 /* MediaPermissionCoordinator.swift in Sources */,
+				D10000090000000000000001 /* SpeechRecognitionBridge.swift in Sources */,
+				D10000100000000000000001 /* NotificationBridge.swift in Sources */,
+				D10000110000000000000001 /* DaberhaWebViewController.swift in Sources */,
+				D10000120000000000000001 /* DaberhaWebContainerView.swift in Sources */,
+				D10000130000000000000001 /* ContentView.swift in Sources */,
+				D10000140000000000000001 /* OfflineRecoveryView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D50000050000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D10000180000000000000001 /* UrlSecurityPolicyTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D90000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D60000010000000000000001 /* DABERHA-AI */;
+			targetProxy = D90000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		D40000010000000000000001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D20000170000000000000001 /* en */,
+				D20000180000000000000001 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		D70000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D70000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D70000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "DABERHA-AI/DABERHA-AI.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "DABERHA-AI/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios;
+				PRODUCT_MODULE_NAME = DABERHA_AI;
+				PRODUCT_NAME = "DABERHA AI";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D70000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "DABERHA-AI/DABERHA-AI.entitlements";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "DABERHA-AI/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios;
+				PRODUCT_MODULE_NAME = DABERHA_AI;
+				PRODUCT_NAME = "DABERHA AI";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D70000050000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DABERHA AI.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DABERHA AI";
+			};
+			name = Debug;
+		};
+		D70000060000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DABERHA AI.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DABERHA AI";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D80000010000000000000001 /* Build configuration list for PBXProject "DABERHA-AI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D70000010000000000000001 /* Debug */,
+				D70000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D80000020000000000000001 /* Build configuration list for PBXNativeTarget "DABERHA-AI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D70000030000000000000001 /* Debug */,
+				D70000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D80000030000000000000001 /* Build configuration list for PBXNativeTarget "DABERHA-AITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D70000050000000000000001 /* Debug */,
+				D70000060000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000010000000000000001 /* Project object */;
+}

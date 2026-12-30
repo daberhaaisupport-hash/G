@@ -1,0 +1,20 @@
+{
+  "binaryFile": "daberha-ai-v1.0.2.apk.bin",
+  "version": "1.0.2",
+  "versionCode": 3,
+  "packageName": "ai.daberha.android",
+  "fileName": "daberha-ai-v1.0.2.apk",
+  "fileSizeBytes": 2295737,
+  "sha256": "79624bc6eda61b8c72f444cc6122f7f589ea6bc52f0c2842c336ad73affd93f3",
+  "signingCertSha256": "2D:A2:9C:29:7B:52:6F:4D:57:71:B3:E1:C7:C6:26:DB:59:7E:33:1F:02:72:36:7A:09:81:C3:9A:5E:9C:9F:63",
+  "minAndroidVersion": "Android 8.0+",
+  "updatedAtIso": "2026-12-10T09:45:03.000Z",
+  "archivedAtIso": "2026-12-19T20:15:00.000Z",
+  "status": "archived_previous_release",
+  "changelog": [
+    "إصلاح جذري لانهيار التطبيق الفوري عند الفتح: إزالة مرجع OnBackInvokedCallback (API 33) من MainActivity وعزل واجهات Android 11-15 في فئات متوافقة منفصلة",
+    "إصلاح ترتيب تهيئة النافذة باستدعاء setContentView قبل ضبط أشرطة النظام لتجنب الانهيار على أجهزة Android 11-15",
+    "تحديث البناء باستخدام Android Build-Tools 35.0.0 (d8 بدون أخطاء Kotlin Metadata) وتخزين classes.dex غير مضغوط ومُحاذي بـ 4 بايت (zipalign) وفق معيار ART الحديث",
+    "تفعيل ملفات تعريف الارتباط الأمنية المطلوبة لمنصة الاستضافة وتحديثات الموقع التلقائية من https://daberha-ai.ai.studio/"
+  ]
+}
