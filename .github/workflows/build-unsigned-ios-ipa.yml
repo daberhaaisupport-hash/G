@@ -1,64 +1,73 @@
 name: Build Unsigned DABERHA AI iOS IPA (KSign)
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-unsigned-ios-ipa.yml'
+      - 'ios-app/**'
   workflow_dispatch:
     inputs:
       marketing_version:
-        description: 'iOS Marketing Version (CFBundleShortVersionString)'
+        description: 'iOS Marketing Version'
         required: true
         default: '1.0.1'
+        type: string
       build_number:
-        description: 'iOS Build Number (CFBundleVersion)'
+        description: 'iOS Build Number'
         required: true
         default: '2'
+        type: string
       run_simulator_tests:
-        description: 'Run XCTest unit tests on iOS Simulator before building Unsigned IPA'
-        type: boolean
+        description: 'Run XCTest unit tests'
         required: true
         default: true
+        type: boolean
       publish_github_release:
-        description: 'Publish DABERHA-AI-unsigned.ipa, SHA256SUMS.txt & build report to GitHub Release (DABERHA AI iOS Unsigned Release)'
-        type: boolean
+        description: 'Publish IPA to GitHub Release'
         required: true
         default: true
+        type: boolean
+
+permissions:
+  contents: write
 
 jobs:
   build-unsigned-ios-ipa:
+    name: Build Unsigned iOS IPA
     runs-on: macos-15
     timeout-minutes: 45
-    permissions:
-      contents: write
+
     steps:
-      - name: 1. Checkout repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: 2. Select compatible Xcode toolchain on macOS 15
+      - name: Select Xcode
         run: |
           set -euo pipefail
           XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$XCODE_APP" ]; then
-            echo "::error::No Xcode installation found on macOS 15 runner."
+            echo "::error::No Xcode installation found."
             exit 1
           fi
-          echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
           xcrun --version
 
-      - name: 3. Verify Xcode project integrity (ios-app/DABERHA-AI.xcodeproj)
+      - name: Verify iOS project
         run: |
           set -euo pipefail
           node ios-app/scripts/verify-ios-project.mjs
           xcodebuild -list -project ios-app/DABERHA-AI.xcodeproj
 
-      - name: 4. Run XCTest Unit Tests on iOS Simulator (CODE_SIGNING_ALLOWED=NO)
-        if: ${{ inputs.run_simulator_tests }}
+      - name: Run Simulator Tests
+        if: ${{ inputs.run_simulator_tests == true }}
         working-directory: ios-app
         run: |
           set -euo pipefail
           SIM_DEST=$(xcrun simctl list devices available iPhone | grep -m1 -oE '[0-9A-F-]{36}' || true)
           if [ -n "$SIM_DEST" ]; then
-            echo "Running XCTest on iPhone Simulator ID: $SIM_DEST"
             xcodebuild test \
               -project DABERHA-AI.xcodeproj \
               -scheme DABERHA-AI \
@@ -66,7 +75,6 @@ jobs:
               -destination "platform=iOS Simulator,id=${SIM_DEST}" \
               CODE_SIGNING_ALLOWED=NO
           else
-            echo "No named iPhone Simulator found; falling back to generic iOS Simulator build-for-testing..."
             xcodebuild build-for-testing \
               -project DABERHA-AI.xcodeproj \
               -scheme DABERHA-AI \
@@ -75,31 +83,32 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           fi
 
-      - name: 5. Build, Package & Verify Unsigned IPA for KSign (CODE_SIGNING_ALLOWED=NO)
+      - name: Build Unsigned IPA
         env:
-          MARKETING_VERSION: ${{ inputs.marketing_version }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0.1' }}
+          BUILD_NUMBER: ${{ inputs.build_number || '2' }}
           CODE_SIGNING_ALLOWED: 'NO'
         run: |
           set -euo pipefail
           chmod +x ios-app/scripts/build-unsigned-ipa.sh
           ios-app/scripts/build-unsigned-ipa.sh
 
-      - name: 6. Upload Unsigned IPA & Verification Artifacts
+      - name: Upload IPA Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: DABERHA-AI-iOS-Unsigned-v${{ inputs.marketing_version }}-b${{ inputs.build_number }}
+          name: DABERHA-AI-iOS-Unsigned
           path: ios-app/dist-unsigned/
           retention-days: 30
 
-      - name: 7. Publish Public GitHub Release (DABERHA AI iOS Unsigned Release)
-        if: ${{ inputs.publish_github_release }}
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish_github_release == true }}
         env:
           GH_TOKEN: ${{ github.token }}
-          MARKETING_VERSION: ${{ inputs.marketing_version }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0.1' }}
+          BUILD_NUMBER: ${{ inputs.build_number || '2' }}
         run: |
           set -euo pipefail
+
           IPA_PATH="ios-app/dist-unsigned/DABERHA-AI-unsigned.ipa"
           SHA_PATH="ios-app/dist-unsigned/SHA256SUMS.txt"
           REPORT_PATH="ios-app/dist-unsigned/DABERHA_IOS_UNSIGNED_BUILD_REPORT.txt"
@@ -108,66 +117,34 @@ jobs:
           test -s "$SHA_PATH"
           test -s "$REPORT_PATH"
 
-          FILE_SIZE="$(stat -f%z "$IPA_PATH")"
-          FILE_SHA256="$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
+          FILE_SIZE=$(stat -f%z "$IPA_PATH")
+          FILE_SHA256=$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')
+
           TAG="ios-v${MARKETING_VERSION}-b${BUILD_NUMBER}-unsigned"
           RELEASE_TITLE="DABERHA AI iOS Unsigned Release"
-          RUN_URL="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
           {
-            echo "## DABERHA AI iOS Unsigned Release — v${MARKETING_VERSION} (Build ${BUILD_NUMBER})"
-            echo ""
-            echo "> **Important / ملاحظة مهمة:** This is an **Unsigned IPA** (\`CODE_SIGNING_ALLOWED=NO\`). It is **NOT Apple-signed** and **cannot be installed directly from Safari**. Import and sign it via **KSign** before installing on iPhone or iPad."
-            echo ""
-            echo "- **App Name:** DABERHA AI"
-            echo "- **Bundle ID:** \`ai.daberha.ios\`"
-            echo "- **Version:** \`${MARKETING_VERSION}\`"
-            echo "- **Build Number:** \`${BUILD_NUMBER}\`"
-            echo "- **Minimum iOS:** \`15.0\`"
-            echo "- **Signing Status:** \`Unsigned IPA (KSign Compatible)\`"
-            echo "- **File Name:** \`DABERHA-AI-unsigned.ipa\`"
-            echo "- **File Size:** \`${FILE_SIZE} bytes\`"
-            echo "- **SHA-256:** \`${FILE_SHA256}\`"
-            echo "- **GitHub Actions Run:** ${RUN_URL}"
-          } > "$RUNNER_TEMP/release-notes.md"
+            echo "DABERHA AI iOS Unsigned Release"
+            echo "Version: ${MARKETING_VERSION}"
+            echo "Build: ${BUILD_NUMBER}"
+            echo "Bundle ID: ai.daberha.ios"
+            echo "Minimum iOS: 15.0"
+            echo "Signing: UNSIGNED - KSign required"
+            echo "File: DABERHA-AI-unsigned.ipa"
+            echo "Size: ${FILE_SIZE} bytes"
+            echo "SHA-256: ${FILE_SHA256}"
+            echo "This IPA must be signed with KSign before installation."
+          } > "$RUNNER_TEMP/release-notes.txt"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" --clobber
-            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
+            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.txt"
           else
             gh release create "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" \
               --title "$RELEASE_TITLE" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
+              --notes-file "$RUNNER_TEMP/release-notes.txt"
           fi
 
-          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-          DIRECT_IPA_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/DABERHA-AI-unsigned.ipa"
-
-          echo "==> Verifying public direct Unsigned IPA download link..."
-          HTTP_STATUS="$(curl -sSLo /dev/null -w '%{http_code}' -I "$DIRECT_IPA_URL" || true)"
-          echo "Direct Unsigned IPA HTTP status: $HTTP_STATUS"
-          if [ "$HTTP_STATUS" != "200" ]; then
-            echo "::warning::Direct unauthenticated HEAD check returned HTTP ${HTTP_STATUS}. Ensure the repository is Public so users can download DABERHA-AI-unsigned.ipa without logging in."
-          fi
-
-          {
-            echo "## DABERHA AI iOS Unsigned Release (v${MARKETING_VERSION} / Build ${BUILD_NUMBER}) — Verified Build Report"
-            echo ""
-            echo "> **Unsigned IPA Notice:** This IPA is **unsigned** and requires signing via **KSign** before installing on iPhone or iPad. It is NOT directly installable from Safari."
-            echo ""
-            echo "| Item | Verified Value |"
-            echo "|---|---|"
-            echo "| GitHub Actions Run URL | ${RUN_URL} |"
-            echo "| Build Result | PASS (Release iphoneos arm64 Unsigned IPA) |"
-            echo "| Signing Status | UNSIGNED — Compatible with KSign |"
-            echo "| Bundle ID | \`ai.daberha.ios\` |"
-            echo "| Version & Build | \`${MARKETING_VERSION}\` (Build \`${BUILD_NUMBER}\`) |"
-            echo "| Minimum iOS | \`15.0\` |"
-            echo "| Real IPA File Size (bytes) | \`${FILE_SIZE}\` |"
-            echo "| Real SHA-256 | \`${FILE_SHA256}\` |"
-            echo "| GitHub Release Title | \`${RELEASE_TITLE}\` |"
-            echo "| Release Tag | \`${TAG}\` |"
-            echo "| GitHub Release URL | ${RELEASE_URL} |"
-            echo "| Direct IPA Download URL | ${DIRECT_IPA_URL} |"
-            echo "| Public Direct Link HTTP Check | \`${HTTP_STATUS}\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "IPA_SIZE=${FILE_SIZE}" >> "$GITHUB_STEP_SUMMARY"
+          echo "IPA_SHA256=${FILE_SHA256}" >> "$GITHUB_STEP_SUMMARY"
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_STEP_SUMMARY"
