@@ -1,0 +1,171 @@
+name: Build Unsigned DABERHA AI iOS IPA (KSign)
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: 'iOS Marketing Version (CFBundleShortVersionString)'
+        required: true
+        default: '1.0.1'
+      build_number:
+        description: 'iOS Build Number (CFBundleVersion)'
+        required: true
+        default: '2'
+      run_simulator_tests:
+        description: 'Run XCTest unit tests on iOS Simulator before building Unsigned IPA'
+        type: boolean
+        required: true
+        default: true
+      publish_github_release:
+        description: 'Publish DABERHA-AI-unsigned.ipa, SHA256SUMS.txt & build report to GitHub Release (DABERHA AI iOS Unsigned Release)'
+        type: boolean
+        required: true
+        default: true
+
+jobs:
+  build-unsigned-ios-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Select compatible Xcode toolchain on macOS 15
+        run: |
+          set -euo pipefail
+          XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$XCODE_APP" ]; then
+            echo "::error::No Xcode installation found on macOS 15 runner."
+            exit 1
+          fi
+          echo "Using Xcode: $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcrun --version
+
+      - name: 3. Verify Xcode project integrity, Scheme, Info.plist & Entitlements
+        run: |
+          set -euo pipefail
+          node ios-app/scripts/verify-ios-project.mjs
+          xcodebuild -list -project ios-app/DABERHA-AI.xcodeproj
+
+      - name: 4. Run XCTest Unit Tests on iOS Simulator (No Signing Required)
+        if: ${{ inputs.run_simulator_tests }}
+        working-directory: ios-app
+        run: |
+          set -euo pipefail
+          SIM_DEST=$(xcrun simctl list devices available iPhone | grep -m1 -oE '[0-9A-F-]{36}' || true)
+          if [ -n "$SIM_DEST" ]; then
+            echo "Running XCTest on iPhone Simulator ID: $SIM_DEST"
+            xcodebuild test \
+              -project DABERHA-AI.xcodeproj \
+              -scheme DABERHA-AI \
+              -configuration Debug \
+              -destination "platform=iOS Simulator,id=${SIM_DEST}" \
+              CODE_SIGNING_ALLOWED=NO
+          else
+            echo "No named iPhone Simulator found; falling back to generic iOS Simulator build-for-testing..."
+            xcodebuild build-for-testing \
+              -project DABERHA-AI.xcodeproj \
+              -scheme DABERHA-AI \
+              -configuration Debug \
+              -destination "generic/platform=iOS Simulator" \
+              CODE_SIGNING_ALLOWED=NO
+          fi
+
+      - name: 5. Build, Package & Deeply Verify Unsigned IPA (Zero Apple Signing Secrets)
+        env:
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          chmod +x ios-app/scripts/build-unsigned-ipa.sh
+          ios-app/scripts/build-unsigned-ipa.sh
+
+      - name: 6. Upload Unsigned DABERHA-AI-unsigned.ipa & Verification Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DABERHA-AI-iOS-Unsigned-v${{ inputs.marketing_version }}-b${{ inputs.build_number }}
+          path: ios-app/dist-unsigned/
+          retention-days: 30
+
+      - name: 7. Publish GitHub Release (DABERHA AI iOS Unsigned Release) & Verify Direct Link
+        if: ${{ inputs.publish_github_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          IPA_PATH="ios-app/dist-unsigned/DABERHA-AI-unsigned.ipa"
+          SHA_PATH="ios-app/dist-unsigned/SHA256SUMS.txt"
+          REPORT_PATH="ios-app/dist-unsigned/DABERHA_IOS_UNSIGNED_BUILD_REPORT.txt"
+
+          test -s "$IPA_PATH"
+          test -s "$SHA_PATH"
+          test -s "$REPORT_PATH"
+
+          FILE_SIZE="$(stat -f%z "$IPA_PATH")"
+          FILE_SHA256="$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
+          TAG="ios-v${MARKETING_VERSION}-b${BUILD_NUMBER}-unsigned"
+          RELEASE_TITLE="DABERHA AI iOS Unsigned Release"
+          RUN_URL="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          {
+            echo "## DABERHA AI iOS Unsigned Release — v${MARKETING_VERSION} (Build ${BUILD_NUMBER})"
+            echo ""
+            echo "> **Important / ملاحظة مهمة:** This is an **Unsigned IPA** (\`CODE_SIGNING_ALLOWED=NO\`). It is **NOT Apple-signed** and **cannot be installed directly from Safari**. It must be signed later via **KSign** (or a compatible iOS signing tool) before installation on iPhone/iPad."
+            echo ""
+            echo "- **App Name:** DABERHA AI"
+            echo "- **Bundle ID:** \`ai.daberha.ios\`"
+            echo "- **Version:** \`${MARKETING_VERSION}\`"
+            echo "- **Build Number:** \`${BUILD_NUMBER}\`"
+            echo "- **Minimum iOS:** \`15.0+\`"
+            echo "- **Signing Status:** \`Unsigned IPA (Requires KSign)\`"
+            echo "- **File Name:** \`DABERHA-AI-unsigned.ipa\`"
+            echo "- **File Size:** \`${FILE_SIZE} bytes\`"
+            echo "- **SHA-256:** \`${FILE_SHA256}\`"
+            echo "- **GitHub Actions Run:** ${RUN_URL}"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" --clobber
+            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          DIRECT_IPA_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/DABERHA-AI-unsigned.ipa"
+
+          echo "==> Verifying public direct Unsigned IPA download link..."
+          HTTP_STATUS="$(curl -sSLo /dev/null -w '%{http_code}' -I "$DIRECT_IPA_URL" || true)"
+          echo "Direct Unsigned IPA HTTP status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "::warning::Direct unauthenticated HEAD check returned HTTP ${HTTP_STATUS}. Ensure the repository is Public so users can download DABERHA-AI-unsigned.ipa without logging in."
+          fi
+
+          {
+            echo "## DABERHA AI iOS Unsigned Release (v${MARKETING_VERSION} / Build ${BUILD_NUMBER}) — Verified Build Report"
+            echo ""
+            echo "> **Unsigned IPA Notice:** This IPA is **unsigned** and requires signing via **KSign** before installing on iPhone/iPad. It is NOT directly installable from Safari."
+            echo ""
+            echo "| Item | Verified Value |"
+            echo "|---|---|"
+            echo "| GitHub Actions Run URL | ${RUN_URL} |"
+            echo "| Build Result | PASS (Release iphoneos arm64 Unsigned IPA) |"
+            echo "| Signing Status | UNSIGNED — Requires subsequent signing via KSign |"
+            echo "| Bundle ID | \`ai.daberha.ios\` |"
+            echo "| Version & Build | \`${MARKETING_VERSION}\` (Build \`${BUILD_NUMBER}\`) |"
+            echo "| Minimum iOS | \`15.0\` |"
+            echo "| Real IPA File Size (bytes) | \`${FILE_SIZE}\` |"
+            echo "| Real SHA-256 | \`${FILE_SHA256}\` |"
+            echo "| GitHub Release Title | \`${RELEASE_TITLE}\` |"
+            echo "| GitHub Release URL | ${RELEASE_URL} |"
+            echo "| Direct IPA Download URL | ${DIRECT_IPA_URL} |"
+            echo "| Public Direct Link HTTP Check | \`${HTTP_STATUS}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

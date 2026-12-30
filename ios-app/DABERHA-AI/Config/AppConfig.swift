@@ -25,13 +25,13 @@ public enum AppConfig {
     public static var appVersion: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "1.0.0"
+            .nonEmpty ?? "1.0.1"
     }
 
     public static var buildNumber: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "1"
+            .nonEmpty ?? "2"
     }
 
     /// Appended cleanly to WKWebView's native Safari user agent so web features & iOS detection work seamlessly.

@@ -83,6 +83,12 @@ import {
   saveUploadedApkRelease,
 } from '../androidReleaseService.ts';
 import {
+  clearIosRelease,
+  getPublicIosReleaseStatus,
+  loadIosReleaseManifest,
+  saveExternalIosRelease,
+} from '../iosReleaseService.ts';
+import {
   getSelfImprovementDashboardSnapshot,
   reviewImprovementSuggestionByAdmin,
   runRegressionChecksForSuggestion,
@@ -1415,6 +1421,102 @@ adminRouter.delete('/android-release', async (req: AuthRequest, res) => {
   } catch (err) {
     console.error('Admin delete android-release error:', err);
     return res.status(500).json({ error: 'تعذّر إزالة الإصدار الحالي.' });
+  }
+});
+
+// =========================================================================
+// iOS IPA DOWNLOAD CENTER MANAGEMENT (ADMIN ONLY — STRICT RBAC)
+// =========================================================================
+
+adminRouter.get('/ios-release', async (_req, res) => {
+  try {
+    await ensurePlatformSeeded();
+    const [manifest, publicStatus] = await Promise.all([
+      loadIosReleaseManifest(),
+      getPublicIosReleaseStatus(true),
+    ]);
+    return res.json({ manifest, publicStatus });
+  } catch (err) {
+    console.error('Admin get ios-release error:', err);
+    return res.status(500).json({ error: 'تعذّر جلب إعدادات إصدار تطبيق iOS.' });
+  }
+});
+
+adminRouter.put('/ios-release', async (req: AuthRequest, res) => {
+  try {
+    await ensurePlatformSeeded();
+    const schema = z.object({
+      externalUrl: z.string().trim().min(12).max(1200),
+      releasePageUrl: z.string().trim().max(1200).optional().nullable(),
+      signingMode: z.enum(['unsigned_ksign', 'signed']).optional(),
+      version: z.string().trim().min(3).max(32).default('1.0.1'),
+      buildNumber: z.coerce.number().int().min(1).max(999_999).default(2),
+      sha256: z.string().trim().length(64),
+      fileName: z.string().trim().min(4).max(80).optional(),
+      minIosVersion: z.string().trim().min(3).max(32).optional(),
+      fileSizeBytes: z.coerce.number().int().positive().max(367_001_600).optional(),
+      changelog: z.union([z.string().max(4000), z.array(z.string().max(220)).max(20)]).optional(),
+      changelogEn: z.union([z.string().max(4000), z.array(z.string().max(220)).max(20)]).optional(),
+      enabled: z.boolean().default(true),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'يرجى التحقق من رابط IPA المباشر (HTTPS)، رقم الإصدار، رقم البناء، وبصمة SHA-256 (64 حرفاً سداسياً).',
+      });
+    }
+
+    const result = await saveExternalIosRelease(parsed.data);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.errorAr || 'تعذّر التحقق من رابط ملف IPA.' });
+    }
+
+    await logSecurityEvent({
+      actorUserId: req.dbUser!.id,
+      actorEmail: req.dbUser!.email,
+      action: 'ADMIN_UPDATE_IOS_RELEASE_EXTERNAL',
+      targetType: 'ios_release',
+      ipAddress: getClientIp(req),
+      severity: 'info',
+      details: `version=${parsed.data.version} · build=${parsed.data.buildNumber} · enabled=${parsed.data.enabled}`,
+    });
+
+    const manifest = await loadIosReleaseManifest();
+    return res.json({
+      ok: true,
+      manifest,
+      publicStatus: result.publicStatus,
+      message: 'تم التحقق الحي من رابط ملف IPA وحفظ إصدار iOS بنجاح.',
+    });
+  } catch (err) {
+    console.error('Admin put ios-release error:', err);
+    return res.status(500).json({ error: 'تعذّر حفظ إصدار تطبيق iOS حالياً.' });
+  }
+});
+
+adminRouter.delete('/ios-release', async (req: AuthRequest, res) => {
+  try {
+    await ensurePlatformSeeded();
+    await clearIosRelease();
+    await logSecurityEvent({
+      actorUserId: req.dbUser!.id,
+      actorEmail: req.dbUser!.email,
+      action: 'ADMIN_CLEAR_IOS_RELEASE',
+      targetType: 'ios_release',
+      ipAddress: getClientIp(req),
+      severity: 'warning',
+      details: 'iOS IPA release disabled/cleared',
+    });
+    const publicStatus = await getPublicIosReleaseStatus(true);
+    return res.json({
+      ok: true,
+      publicStatus,
+      message: 'تم إيقاف رابط iOS IPA وعادت بطاقة iOS إلى حالة انتظار النشر الموقّع.',
+    });
+  } catch (err) {
+    console.error('Admin delete ios-release error:', err);
+    return res.status(500).json({ error: 'تعذّر إزالة إصدار iOS الحالي.' });
   }
 });
 

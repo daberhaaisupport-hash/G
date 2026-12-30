@@ -136,16 +136,19 @@ runCheck('Xcode project.pbxproj build settings & source registration', () => {
   const pbx = readText('ios-app/DABERHA-AI.xcodeproj/project.pbxproj');
   assert.match(pbx, /PRODUCT_BUNDLE_IDENTIFIER = ai\.daberha\.ios;/);
   assert.match(pbx, /PRODUCT_NAME = "DABERHA AI";/);
-  assert.match(pbx, /MARKETING_VERSION = 1\.0\.0;/);
+  assert.match(pbx, /MARKETING_VERSION = 1\.0\.1;/);
+  assert.match(pbx, /CURRENT_PROJECT_VERSION = 2;/);
   assert.match(pbx, /IPHONEOS_DEPLOYMENT_TARGET = 15\.0;/);
   assert.match(pbx, /TARGETED_DEVICE_FAMILY = "1,2";/);
 
   const swiftFiles = walkFiles(appRoot, '.swift');
-  assert.ok(swiftFiles.length >= 12, `Expected at least 12 Swift files, found ${swiftFiles.length}`);
+  assert.ok(swiftFiles.length >= 14, `Expected at least 14 Swift files, found ${swiftFiles.length}`);
   for (const file of swiftFiles) {
     const base = path.basename(file);
     assert.ok(pbx.includes(`${base} in Sources`), `Swift file missing from PBXSourcesBuildPhase: ${base}`);
   }
+  assert.ok(pbx.includes('IosAuthCookieBridge.swift in Sources'), 'IosAuthCookieBridge.swift missing from PBXSourcesBuildPhase');
+  assert.ok(pbx.includes('NativeQrScannerBridge.swift in Sources'), 'NativeQrScannerBridge.swift missing from PBXSourcesBuildPhase');
   assert.ok(pbx.includes('UrlSecurityPolicyTests.swift in Sources'), 'Unit tests missing from PBXSourcesBuildPhase');
 });
 
@@ -224,10 +227,40 @@ runCheck('ExportOptions plists, build-ipa.sh & GitHub Actions macos-15 workflow 
   // Ensure secrets are never echoed or logged
   assert.equal(/echo[^\n]*\$(CERT_B64|CERT_PASS|PROFILE_B64|KEYCHAIN_PASS)/.test(wf), false, 'Workflow must never echo signing secrets');
 
-  // Verify Firebase hidden /__/auth/iframe does not trigger OAuth interception
+  // Also verify Unsigned IPA (KSign) script & macos-15 workflow require ZERO Apple signing secrets
+  const unsignedScript = readText('ios-app/scripts/build-unsigned-ipa.sh');
+  assert.match(unsignedScript, /DABERHA-AI-unsigned\.ipa/);
+  assert.match(unsignedScript, /CODE_SIGNING_ALLOWED=NO/);
+  assert.match(unsignedScript, /Mach-O/);
+  assert.match(unsignedScript, /KSign/);
+
+  const unsignedWf = readText('.github/workflows/build-ios-unsigned-ipa.yml');
+  assert.match(unsignedWf, /runs-on:\s*macos-15/);
+  assert.match(unsignedWf, /DABERHA AI iOS Unsigned Release/);
+  assert.match(unsignedWf, /DABERHA-AI-unsigned\.ipa/);
+  assert.match(unsignedWf, /KSign/);
+  assert.equal(/IOS_CERTIFICATE_BASE64|IOS_PROVISIONING_PROFILE_BASE64|IOS_TEAM_ID/.test(unsignedWf), false, 'Unsigned workflow must not require Apple signing secrets');
+
+  // Verify Firebase hidden /__/auth/iframe does not trigger OAuth interception + QR/OAuth hardening present
   const policy = readText('ios-app/DABERHA-AI/Security/UrlSecurityPolicy.swift');
   assert.match(policy, /hasPrefix\("\/__\/auth\/handler"\)/);
   assert.match(policy, /isMainFrame:\s*Bool/);
+  assert.match(policy, /func isPopupPlaceholderURL/);
+  assert.match(policy, /func parseQrApproveDeepLink/);
+  assert.match(policy, /func parseQrScanPayload/);
+
+  const authMgr = readText('ios-app/DABERHA-AI/Auth/ExternalAuthSessionManager.swift');
+  assert.match(authMgr, /let started = session\.start\(\)/);
+
+  const qrBridge = readText('ios-app/DABERHA-AI/Bridges/NativeQrScannerBridge.swift');
+  assert.match(qrBridge, /AVCaptureMetadataOutput/);
+  assert.match(qrBridge, /device\.hasTorch/);
+  assert.match(qrBridge, /continuousAutoFocus/);
+  assert.match(qrBridge, /UrlSecurityPolicy\.parseQrScanPayload/);
+
+  const authBridge = readText('ios-app/DABERHA-AI/Bridges/IosAuthCookieBridge.swift');
+  assert.match(authBridge, /WKHTTPCookieStore/);
+  assert.match(authBridge, /restorePersistedSessionCookieIfNeeded/);
 });
 
 // 7. Confirm Android app untouched

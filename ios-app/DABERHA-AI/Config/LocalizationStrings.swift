@@ -93,4 +93,34 @@ public enum LocalizationStrings {
             ? "تعذّر تنزيل الملف حالياً. يرجى المحاولة مرة أخرى."
             : "Could not download the file right now. Please try again."
     }
+
+    public static var qrScannerTitle: String {
+        isArabic ? "مسح رمز QR لتسجيل الدخول" : "Scan QR Code to Sign In"
+    }
+
+    public static var qrScannerHint: String {
+        isArabic
+            ? "وجّه الكاميرا نحو رمز QR الظاهر على الجهاز الآخر · اضغط للتركيز"
+            : "Point your camera at the QR code on the other device · Tap to focus"
+    }
+
+    public static var qrScannerInvalidCode: String {
+        isArabic
+            ? "هذا الرمز غير صالح أو لا ينتمي إلى DABERHA AI. امسح رمز تسجيل الدخول الرسمي فقط."
+            : "This QR code is invalid or does not belong to DABERHA AI. Please scan an official login QR."
+    }
+
+    public static var qrScannerUnavailable: String {
+        isArabic
+            ? "الكاميرا غير متاحة على هذا الجهاز حالياً."
+            : "Camera is currently unavailable on this device."
+    }
+
+    public static var qrScannerTorchOn: String {
+        isArabic ? "إطفاء الفلاش" : "Flash Off"
+    }
+
+    public static var qrScannerTorchOff: String {
+        isArabic ? "تشغيل الفلاش" : "Flash On"
+    }
 }

@@ -26,6 +26,7 @@ import { parseJsonResponse } from '../utils/safeJson';
 import { copyCodeSnippet } from '../utils/smartCopyLogic';
 import type { PublicAndroidReleasePayload } from '../utils/androidReleaseLogic';
 import { BrandLogo } from './BrandLogo';
+import { IosReleaseSection } from './IosReleaseSection';
 import type { AppRoute } from './Navbar';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -377,8 +378,40 @@ export function AndroidDownloadView({ onNavigate }: AndroidDownloadViewProps) {
 
   return (
     <main dir={dir} className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 sm:space-y-8">
-      {/* Hero Release Card */}
-      <section className="relative overflow-hidden rounded-3xl glass-panel p-6 sm:p-8 lg:p-10 border border-sky-400/20">
+      {/* Clear Platform Selector Bar: Android (APK) vs iOS (iPhone & iPad) */}
+      <nav
+        aria-label={isArabic ? 'اختيار نظام التشغيل' : 'Choose platform'}
+        data-testid="download-platform-switcher"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-panel border border-white/10 px-4 py-3"
+      >
+        <p className="text-xs sm:text-sm font-medium text-slate-300">
+          {isArabic
+            ? 'اختر نسختك الرسمية من تطبيق DABERHA AI:'
+            : 'Choose your official DABERHA AI app platform:'}
+        </p>
+        <div className="flex items-center gap-2">
+          <a
+            href="#android-download-section"
+            className="daberha-pressable inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-sky-500/15 border border-sky-400/35 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 whitespace-nowrap"
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span dir="ltr">Android (APK)</span>
+          </a>
+          <a
+            href="#ios-download-section"
+            className="daberha-pressable inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-indigo-500/15 border border-indigo-400/35 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 whitespace-nowrap"
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span dir="ltr">iOS (iPhone &amp; iPad)</span>
+          </a>
+        </div>
+      </nav>
+
+      {/* Hero Release Card (Android APK — 100% preserved) */}
+      <section
+        id="android-download-section"
+        className="relative overflow-hidden rounded-3xl glass-panel p-6 sm:p-8 lg:p-10 border border-sky-400/20"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-sky-500/15 blur-3xl"
@@ -601,6 +634,9 @@ export function AndroidDownloadView({ onNavigate }: AndroidDownloadViewProps) {
           )}
         </div>
       </section>
+
+      {/* Dedicated Separate iOS Release Card (DABERHA AI for iOS) */}
+      <IosReleaseSection onNavigate={onNavigate} />
 
       {/* Release Metadata Cards */}
       <section

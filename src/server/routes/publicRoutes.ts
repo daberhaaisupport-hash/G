@@ -23,6 +23,7 @@ import {
   resolveArchivedServerApkForDownload,
   resolveVerifiedServerApkForDownload,
 } from '../androidReleaseService.ts';
+import { getPublicIosReleaseStatus } from '../iosReleaseService.ts';
 import {
   getPublicHumanVerificationConfig,
   HUMAN_VERIFICATION_POLICY_KEY,
@@ -107,6 +108,19 @@ publicRouter.get(
     }
   }
 );
+
+// GET /api/public/ios-release — Real-time verified iOS IPA release metadata (never exposes fake links or fake sizes)
+publicRouter.get('/ios-release', createRateLimitMiddleware('api'), async (_req, res) => {
+  try {
+    await ensurePlatformSeeded();
+    const status = await getPublicIosReleaseStatus(false);
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+    return res.json(status);
+  } catch (err) {
+    console.error('Public ios-release error:', err);
+    return res.status(500).json({ error: 'تعذّر تحميل حالة تطبيق iOS حالياً.' });
+  }
+});
 
 interface CachedPublicConfigPayload {
   plans: unknown[];

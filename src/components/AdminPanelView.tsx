@@ -21,6 +21,7 @@ import { AdminEngineCenterTab } from './AdminEngineCenterTab';
 import { AdminOtpSettingsSection } from './AdminOtpSettingsSection';
 import { AdminHumanVerificationSection } from './AdminHumanVerificationSection';
 import { AdminAndroidReleaseSection } from './AdminAndroidReleaseSection';
+import { AdminIosReleaseSection } from './AdminIosReleaseSection';
 import { AdminSubscriptionManagementSection } from './AdminSubscriptionManagementSection';
 import { AdminSelfImprovementTab } from './AdminSelfImprovementTab';
 import { AdminGiveawayManagementTab } from './AdminGiveawayManagementTab';
@@ -1400,6 +1401,7 @@ export function AdminPanelView({ initialTab, initialTicketId, onNavigate }: Admi
       ) : tab === 'settings' ? (
         <div className="space-y-6">
           <AdminAndroidReleaseSection />
+          <AdminIosReleaseSection />
           <div className="rounded-2xl glass-panel p-5 space-y-4">
             <div className="pb-2 border-b border-white/10">
               <h2 className="font-display text-base font-bold text-white">إعدادات المنصة ونماذج Gemini</h2>
@@ -1411,6 +1413,7 @@ export function AdminPanelView({ initialTab, initialTicketId, onNavigate }: Admi
               .filter(
                 (s) =>
                   s.key !== 'android_app_release_v1' &&
+                  s.key !== 'ios_app_release_v1' &&
                   s.key !== 'human_verification_policy_v1' &&
                   s.key !== 'human_verification_stats_v1' &&
                   !s.key.startsWith('monitoring_assistant_chat_')

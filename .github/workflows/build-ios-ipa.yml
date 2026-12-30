@@ -1,4 +1,4 @@
-name: Build & Sign DABERHA AI iOS IPA (1.0.0)
+name: Build & Sign DABERHA AI iOS IPA (1.0.1)
 
 on:
   workflow_dispatch:
@@ -15,11 +15,11 @@ on:
       marketing_version:
         description: 'iOS Marketing Version (CFBundleShortVersionString)'
         required: true
-        default: '1.0.0'
+        default: '1.0.1'
       build_number:
         description: 'iOS Build Number (CFBundleVersion)'
         required: true
-        default: '1'
+        default: '2'
       run_simulator_tests:
         description: 'Run XCTest unit tests on iOS Simulator before archiving'
         type: boolean
@@ -35,31 +35,49 @@ on:
         type: boolean
         required: true
         default: false
+      publish_github_release:
+        description: 'Publish signed DABERHA-AI.ipa, SHA256SUMS.txt & build report to GitHub Release (ios-v1.0.1-b2) only after build & signing succeed'
+        type: boolean
+        required: true
+        default: true
 
 jobs:
   build-ios-ipa:
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
-      - name: Checkout repository
+      - name: 1. Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select latest Xcode toolchain
+      - name: 2. Select compatible Xcode toolchain on macOS 15
         run: |
+          set -euo pipefail
           XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$XCODE_APP" ]; then
+            echo "::error::No Xcode installation found on macOS 15 runner."
+            exit 1
+          fi
           echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
+          xcrun --version
 
-      - name: Run iOS Project Static Integrity & Security Verification
-        run: node ios-app/scripts/verify-ios-project.mjs
+      - name: 3. Verify Xcode project integrity, Scheme, Info.plist & Entitlements
+        run: |
+          set -euo pipefail
+          node ios-app/scripts/verify-ios-project.mjs
+          xcodebuild -list -project ios-app/DABERHA-AI.xcodeproj
 
-      - name: Run Native Swift Unit Tests (iOS Simulator)
+      - name: 4. Run XCTest Unit Tests on iOS Simulator
         if: ${{ inputs.run_simulator_tests }}
         working-directory: ios-app
         run: |
+          set -euo pipefail
           SIM_DEST=$(xcrun simctl list devices available iPhone | grep -m1 -oE '[0-9A-F-]{36}' || true)
           if [ -n "$SIM_DEST" ]; then
+            echo "Running XCTest on iPhone Simulator ID: $SIM_DEST"
             xcodebuild test \
               -project DABERHA-AI.xcodeproj \
               -scheme DABERHA-AI \
@@ -67,7 +85,8 @@ jobs:
               -destination "platform=iOS Simulator,id=${SIM_DEST}" \
               CODE_SIGNING_ALLOWED=NO
           else
-            xcodebuild test \
+            echo "No named iPhone Simulator found; falling back to generic iOS Simulator build-for-testing..."
+            xcodebuild build-for-testing \
               -project DABERHA-AI.xcodeproj \
               -scheme DABERHA-AI \
               -configuration Debug \
@@ -75,17 +94,26 @@ jobs:
               CODE_SIGNING_ALLOWED=NO
           fi
 
-      - name: Validate Real Apple Signing Secrets (Fail-Fast)
+      - name: 5. Validate Required Apple Signing Secrets (Fail-Fast — Names Only, Zero Secret Exposure)
         env:
-          CERT_B64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERT_PASS: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
-          if [ -z "$CERT_B64" ] || [ -z "$CERT_PASS" ] || [ -z "$PROFILE_B64" ] || [ -z "$TEAM_ID" ]; then
-            echo "::error::Missing Apple iOS signing secrets. Configure IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, and IOS_TEAM_ID in GitHub Repository Secrets. Refusing to produce an unsigned or fake IPA."
+          set -euo pipefail
+          MISSING=()
+          [ -n "${IOS_CERTIFICATE_BASE64:-}" ] || MISSING+=("IOS_CERTIFICATE_BASE64")
+          [ -n "${IOS_CERTIFICATE_PASSWORD:-}" ] || MISSING+=("IOS_CERTIFICATE_PASSWORD")
+          [ -n "${IOS_PROVISIONING_PROFILE_BASE64:-}" ] || MISSING+=("IOS_PROVISIONING_PROFILE_BASE64")
+          [ -n "${IOS_TEAM_ID:-}" ] || MISSING+=("IOS_TEAM_ID")
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "::error::Missing required Apple signing GitHub Repository Secret(s): ${MISSING[*]}"
+            echo "Stopping before code signing. Refusing to build an unsigned or fake IPA."
             exit 1
           fi
+          echo "All required Apple signing secrets are present (values masked and never logged)."
 
       - name: Configure Optional APNs Push Entitlement
         if: ${{ inputs.enable_push_entitlement }}
@@ -99,11 +127,13 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains array" ios-app/DABERHA-AI/DABERHA-AI.entitlements || true
           /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains:0 string applinks:daberha-ai.ai.studio" ios-app/DABERHA-AI/DABERHA-AI.entitlements
 
-      - name: Import Apple Signing Certificate & Provisioning Profile into Ephemeral Keychain
+      - name: 6-9. Install Certificate & Provisioning Profile, Verify Distribution Identity, Team ID & Bundle ID
         env:
           CERT_B64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           CERT_PASS: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          SIGNING_IDENTITY: ${{ secrets.IOS_SIGNING_IDENTITY || 'Apple Distribution' }}
         run: |
           set -euo pipefail
           KEYCHAIN_PASS="$(openssl rand -hex 32)"
@@ -119,6 +149,7 @@ jobs:
           printf '%s' "$PROFILE_B64" | base64 --decode > "$PROFILE_PATH"
           chmod 600 "$CERT_PATH" "$PROFILE_PATH"
 
+          # 6. Create & unlock isolated ephemeral Keychain
           security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
@@ -126,25 +157,46 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH" >/dev/null
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
 
-          # Extract exact Provisioning Profile UUID & Name dynamically
+          # 7. Decode and install Provisioning Profile
           security cms -D -i "$PROFILE_PATH" > "$DECODED_PLIST"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$DECODED_PLIST")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$DECODED_PLIST")
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$DECODED_PLIST")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$DECODED_PLIST")"
+          PROFILE_TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$DECODED_PLIST")"
+          PROFILE_APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$DECODED_PLIST")"
 
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
           chmod 600 "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
 
+          # 8. Verify Apple Distribution Certificate exists in Temporary Keychain
+          IDENTITIES_OUT="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")"
+          echo "$IDENTITIES_OUT"
+          if ! printf '%s\n' "$IDENTITIES_OUT" | grep -Fq "$SIGNING_IDENTITY"; then
+            echo "::error::Signing identity matching '${SIGNING_IDENTITY}' was not found in the imported certificate."
+            exit 1
+          fi
+
+          # 9. Verify Team ID and Bundle ID (ai.daberha.ios) match Provisioning Profile
+          if [ "$PROFILE_TEAM_ID" != "$TEAM_ID" ]; then
+            echo "::error::Provisioning Profile TeamIdentifier does not match IOS_TEAM_ID secret."
+            exit 1
+          fi
+
+          EXPECTED_EXACT="${TEAM_ID}.ai.daberha.ios"
+          EXPECTED_WILDCARD="${TEAM_ID}.*"
+          if [ "$PROFILE_APP_ID" != "$EXPECTED_EXACT" ] && [ "$PROFILE_APP_ID" != "$EXPECTED_WILDCARD" ]; then
+            echo "::error::Provisioning Profile application-identifier does not cover Bundle ID ai.daberha.ios."
+            exit 1
+          fi
+
+          echo "Verified Provisioning Profile: ${PROFILE_NAME} (Bundle ID ai.daberha.ios matched, Team ID matched)."
           echo "PROVISIONING_PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROVISIONING_PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
           echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
           echo "CERT_PATH=$CERT_PATH" >> "$GITHUB_ENV"
           echo "PROFILE_PATH=$PROFILE_PATH" >> "$GITHUB_ENV"
 
-          echo "Installed Provisioning Profile: ${PROFILE_NAME} (${PROFILE_UUID})"
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
-
-      - name: Archive Release Build & Export Verified DABERHA-AI.ipa
+      - name: 10-13. Archive Release Build, Export Signed IPA, Verify Signature & Compute Size/SHA-256
         env:
           EXPORT_METHOD: ${{ inputs.export_method }}
           MARKETING_VERSION: ${{ inputs.marketing_version }}
@@ -152,6 +204,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           SIGNING_IDENTITY: ${{ secrets.IOS_SIGNING_IDENTITY || 'Apple Distribution' }}
         run: |
+          set -euo pipefail
           chmod +x ios-app/scripts/build-ipa.sh
           ios-app/scripts/build-ipa.sh
 
@@ -169,6 +222,81 @@ jobs:
       - name: Upload Signed DABERHA-AI.ipa & Verification Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: DABERHA-AI-iOS-v${{ inputs.marketing_version }}-${{ inputs.export_method }}
+          name: DABERHA-AI-iOS-v${{ inputs.marketing_version }}-b${{ inputs.build_number }}-${{ inputs.export_method }}
           path: ios-app/dist-artifacts/
           retention-days: 30
+
+      - name: Publish GitHub Release (DABERHA AI iOS 1.0.1 / ios-v1.0.1-b2) & Verify Direct IPA Link
+        if: ${{ inputs.publish_github_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          EXPORT_METHOD: ${{ inputs.export_method }}
+        run: |
+          set -euo pipefail
+          IPA_PATH="ios-app/dist-artifacts/DABERHA-AI.ipa"
+          SHA_PATH="ios-app/dist-artifacts/SHA256SUMS.txt"
+          REPORT_PATH="ios-app/dist-artifacts/DABERHA_IOS_BUILD_REPORT.txt"
+
+          test -s "$IPA_PATH"
+          test -s "$SHA_PATH"
+          test -s "$REPORT_PATH"
+
+          FILE_SIZE="$(stat -f%z "$IPA_PATH")"
+          FILE_SHA256="$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
+          TAG="ios-v${MARKETING_VERSION}-b${BUILD_NUMBER}"
+          RELEASE_TITLE="DABERHA AI iOS ${MARKETING_VERSION}"
+          RUN_URL="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          {
+            echo "## DABERHA AI iOS ${MARKETING_VERSION} (Build ${BUILD_NUMBER})"
+            echo ""
+            echo "- **App Name:** DABERHA AI"
+            echo "- **Bundle ID:** \`ai.daberha.ios\`"
+            echo "- **Version:** \`${MARKETING_VERSION}\`"
+            echo "- **Build Number:** \`${BUILD_NUMBER}\`"
+            echo "- **Minimum iOS:** \`15.0+\`"
+            echo "- **Export Method:** \`${EXPORT_METHOD}\`"
+            echo "- **File Size:** \`${FILE_SIZE} bytes\`"
+            echo "- **SHA-256:** \`${FILE_SHA256}\`"
+            echo "- **Apple Code Signing:** Verified (\`codesign --verify --deep --strict\`)"
+            echo "- **GitHub Actions Run:** ${RUN_URL}"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" --clobber
+            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" "$IPA_PATH" "$SHA_PATH" "$REPORT_PATH" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          DIRECT_IPA_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/DABERHA-AI.ipa"
+
+          echo "==> Verifying public direct IPA download link..."
+          HTTP_STATUS="$(curl -sSLo /dev/null -w '%{http_code}' -I "$DIRECT_IPA_URL" || true)"
+          echo "Direct IPA HTTP status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "::warning::Direct unauthenticated HEAD check returned HTTP ${HTTP_STATUS}. If the repository is private, make the repository or release asset public before linking on /download."
+          fi
+
+          {
+            echo "## DABERHA AI iOS ${MARKETING_VERSION} (Build ${BUILD_NUMBER}) — Verified Release Report"
+            echo ""
+            echo "| Item | Verified Value |"
+            echo "|---|---|"
+            echo "| GitHub Actions Run URL | ${RUN_URL} |"
+            echo "| Build Result | PASS (Release Archive + ExportArchive) |"
+            echo "| Apple Code Signing | VERIFIED (\`codesign --verify --deep --strict\`) |"
+            echo "| Bundle ID | \`ai.daberha.ios\` |"
+            echo "| Version & Build | \`${MARKETING_VERSION}\` (Build \`${BUILD_NUMBER}\`) |"
+            echo "| Minimum iOS | \`15.0\` |"
+            echo "| Real IPA File Size (bytes) | \`${FILE_SIZE}\` |"
+            echo "| Real SHA-256 | \`${FILE_SHA256}\` |"
+            echo "| GitHub Release URL | ${RELEASE_URL} |"
+            echo "| Direct IPA Download URL | ${DIRECT_IPA_URL} |"
+            echo "| Public Direct Link HTTP Check | \`${HTTP_STATUS}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

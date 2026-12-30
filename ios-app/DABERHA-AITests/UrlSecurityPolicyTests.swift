@@ -51,10 +51,18 @@ final class UrlSecurityPolicyTests: XCTestCase {
 
     func testInterceptsGoogleAndFirebaseOAuthIntoExternalAuthSession() {
         let mobileGoogle = URL(string: "https://daberha-ai.ai.studio/auth/mobile-google?mode=google")!
-        XCTAssertEqual(
-            UrlSecurityPolicy.evaluateNavigation(url: mobileGoogle, primaryOrigin: primaryOrigin),
-            .openExternalAuthSession(launchURL: mobileGoogle)
-        )
+        if case .openExternalAuthSession(let launch) = UrlSecurityPolicy.evaluateNavigation(
+            url: mobileGoogle,
+            primaryOrigin: primaryOrigin,
+            currentPagePath: "/wallet"
+        ) {
+            XCTAssertEqual(launch.host, "daberha-ai.ai.studio")
+            XCTAssertEqual(launch.path, "/auth/mobile-google")
+            XCTAssertTrue(launch.absoluteString.contains("from=ios"))
+            XCTAssertTrue(launch.absoluteString.contains("returnTo=%2Fwallet"))
+        } else {
+            XCTFail("Expected /auth/mobile-google to normalize to from=ios and open ASWebAuthenticationSession")
+        }
 
         let accountsGoogle = URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!
         let decision = UrlSecurityPolicy.evaluateNavigation(
@@ -86,6 +94,11 @@ final class UrlSecurityPolicyTests: XCTestCase {
         )
         XCTAssertFalse(UrlSecurityPolicy.isEmbeddedBlockedOAuthURL(firebaseIframe))
 
+        // Popup placeholder detection for Firebase window.open('about:blank')
+        XCTAssertTrue(UrlSecurityPolicy.isPopupPlaceholderURL(nil))
+        XCTAssertTrue(UrlSecurityPolicy.isPopupPlaceholderURL(URL(string: "about:blank")))
+        XCTAssertFalse(UrlSecurityPolicy.isPopupPlaceholderURL(accountsGoogle))
+
         // Unsafe schemes remain blocked even inside subframes
         XCTAssertEqual(
             UrlSecurityPolicy.evaluateNavigation(url: URL(string: "javascript:alert(1)"), primaryOrigin: primaryOrigin, isMainFrame: false),
@@ -116,6 +129,13 @@ final class UrlSecurityPolicyTests: XCTestCase {
             .success(code: validCode, returnTo: "/wallet")
         )
 
+        let completeURL = UrlSecurityPolicy.buildMobileCompleteURL(
+            primaryOrigin: primaryOrigin,
+            result: .success(code: validCode, returnTo: "/wallet")
+        )
+        XCTAssertTrue(completeURL.absoluteString.contains("from=ios"))
+        XCTAssertTrue(completeURL.absoluteString.contains("code=\(validCode)"))
+
         let bundleDeepLink = URL(string: "ai.daberha.ios://auth/callback?code=\(validCode)&returnTo=%2Fdashboard")!
         XCTAssertEqual(
             UrlSecurityPolicy.parseMobileAuthCallback(url: bundleDeepLink, primaryHost: primaryHost),
@@ -144,6 +164,44 @@ final class UrlSecurityPolicyTests: XCTestCase {
         XCTAssertNil(
             UrlSecurityPolicy.parseMobileAuthCallback(url: spoofedUniversal, primaryHost: primaryHost)
         )
+    }
+
+    func testParsesQrApproveDeepLinksAndValidatesNativeScanPayloads() {
+        let customQr = URL(string: "daberha://qr-approve?c=\(validCode)")!
+        XCTAssertEqual(
+            UrlSecurityPolicy.parseQrApproveDeepLink(url: customQr, primaryHost: primaryHost),
+            .challenge(id: validCode)
+        )
+
+        let bundleQr = URL(string: "ai.daberha.ios://qr-approve?code=580-562")!
+        XCTAssertEqual(
+            UrlSecurityPolicy.parseQrApproveDeepLink(url: bundleQr, primaryHost: primaryHost),
+            .manualCode(formatted: "580-562")
+        )
+
+        let httpsQr = "https://daberha-ai.ai.studio/auth/qr-approve?c=\(validCode)"
+        XCTAssertEqual(
+            UrlSecurityPolicy.parseQrScanPayload(httpsQr, primaryHost: primaryHost),
+            .challenge(id: validCode)
+        )
+
+        // Arabic-Indic numerals in manual code
+        XCTAssertEqual(
+            UrlSecurityPolicy.parseQrScanPayload("٥٨٠-٥٦٢", primaryHost: primaryHost),
+            .manualCode(formatted: "580-562")
+        )
+
+        // Reject untrusted origins, dangerous schemes, and secret-bearing payloads
+        XCTAssertNil(UrlSecurityPolicy.parseQrScanPayload("https://evil.example/auth/qr-approve?c=\(validCode)", primaryHost: primaryHost))
+        XCTAssertNil(UrlSecurityPolicy.parseQrScanPayload("javascript:alert(1)", primaryHost: primaryHost))
+        XCTAssertNil(UrlSecurityPolicy.parseQrScanPayload("https://daberha-ai.ai.studio/auth/qr-approve?c=\(validCode)&session=abc", primaryHost: primaryHost))
+        XCTAssertNil(UrlSecurityPolicy.parseQrApproveDeepLink(url: URL(string: "daberha://qr-approve?c=not64hex")!, primaryHost: primaryHost))
+
+        let builtApprove = UrlSecurityPolicy.buildQrApproveURL(
+            primaryOrigin: primaryOrigin,
+            target: .challenge(id: validCode)
+        )
+        XCTAssertEqual(builtApprove.absoluteString, "https://daberha-ai.ai.studio/auth/qr-approve?c=\(validCode)")
     }
 
     func testSanitizesSpeechLocaleAndDownloadFilenames() {

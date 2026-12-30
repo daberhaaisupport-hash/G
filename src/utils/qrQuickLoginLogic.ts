@@ -199,6 +199,20 @@ export function extractQrChallengeIdFromScan(
 
   try {
     const parsed = new URL(trimmed);
+    const scheme = parsed.protocol.toLowerCase();
+    const isDaberhaQrCustomScheme =
+      (scheme === 'daberha:' || scheme === 'ai.daberha.ios:') &&
+      ((parsed.host.toLowerCase() === 'qr-approve' && parsed.pathname.replace(/\/+$/, '') === '') ||
+        (parsed.host.toLowerCase() === 'auth' && parsed.pathname.replace(/\/+$/, '') === '/qr-approve'));
+
+    if (isDaberhaQrCustomScheme) {
+      const challengeId = normalizeQrHexToken(parsed.searchParams.get('c'));
+      if (!challengeId) {
+        return { ok: false, reason: 'invalid_format' };
+      }
+      return { ok: true, challengeId };
+    }
+
     if (!isSafeQrOrigin(parsed.origin)) {
       return { ok: false, reason: 'untrusted_origin' };
     }
@@ -251,11 +265,27 @@ export function parseQrManualOrScanInput(
     return { ok: true, kind: 'challenge', challengeId: scanRes.challengeId };
   }
 
-  // 3. Also accept official approval URL containing ?code=XXX-XXX
+  // 3. Also accept official approval URL or daberha://qr-approve containing ?code=XXX-XXX
   if (!/^(javascript|data|vbscript|file):/i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
-      if (isSafeQrOrigin(parsed.origin)) {
+      const scheme = parsed.protocol.toLowerCase();
+      const isDaberhaQrCustomScheme =
+        (scheme === 'daberha:' || scheme === 'ai.daberha.ios:') &&
+        ((parsed.host.toLowerCase() === 'qr-approve' && parsed.pathname.replace(/\/+$/, '') === '') ||
+          (parsed.host.toLowerCase() === 'auth' && parsed.pathname.replace(/\/+$/, '') === '/qr-approve'));
+
+      if (isDaberhaQrCustomScheme) {
+        const urlManual = normalizeQrManualCode(parsed.searchParams.get('code'));
+        if (urlManual) {
+          return {
+            ok: true,
+            kind: 'manual_code',
+            digits: urlManual.digits,
+            formatted: urlManual.formatted,
+          };
+        }
+      } else if (isSafeQrOrigin(parsed.origin)) {
         if (expectedOrigin && isSafeQrOrigin(expectedOrigin)) {
           const expected = new URL(expectedOrigin);
           if (parsed.host.toLowerCase() !== expected.host.toLowerCase()) {
@@ -336,7 +366,7 @@ export function parseRequestingDeviceMetadata(
   }
 
   let browserName = 'Browser';
-  if (/DaberhaAndroidApp\//i.test(ua)) browserName = 'DABERHA App';
+  if (/DaberhaAndroidApp\//i.test(ua) || /DaberhaIosApp\//i.test(ua)) browserName = 'DABERHA App';
   else if (/TVBro/i.test(ua)) browserName = 'TV Bro';
   else if (/Downloader/i.test(ua)) browserName = 'Downloader';
   else if (/Edg\//i.test(ua)) browserName = 'Microsoft Edge';

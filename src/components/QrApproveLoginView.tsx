@@ -68,7 +68,7 @@ export function QrApproveLoginView({
   onNavigate,
   onOpenAuth,
 }: QrApproveLoginViewProps) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, getAuthToken } = useAuth();
   const { locale } = useI18n();
   const copy = getQuickLoginCopy(locale);
 
@@ -108,12 +108,14 @@ export function QrApproveLoginView({
         const queryStr = params.challengeId
           ? `c=${encodeURIComponent(params.challengeId)}`
           : `code=${encodeURIComponent(params.manualCode || '')}`;
+        const token = await getAuthToken();
         const res = await fetch(`/api/auth/qr/inspect?${queryStr}`, {
           method: 'GET',
           credentials: 'include',
           headers: {
             Accept: 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
         });
 
@@ -161,7 +163,7 @@ export function QrApproveLoginView({
         setPhase('invalid');
       }
     },
-    [user?.displayName, user?.email]
+    [getAuthToken, user?.displayName, user?.email]
   );
 
   useEffect(() => {
@@ -201,6 +203,7 @@ export function QrApproveLoginView({
       const bodyPayload = details.challengeId
         ? { challengeId: details.challengeId, decision }
         : { manualCode: details.manualCode, decision };
+      const token = await getAuthToken();
       const res = await fetch('/api/auth/qr/approve', {
         method: 'POST',
         credentials: 'include',
@@ -208,6 +211,7 @@ export function QrApproveLoginView({
           'Content-Type': 'application/json',
           Accept: 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(bodyPayload),
       });

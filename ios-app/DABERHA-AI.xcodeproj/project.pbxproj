@@ -25,6 +25,8 @@
 		D10000160000000000000001 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D20000160000000000000001 /* LaunchScreen.storyboard */; };
 		D10000170000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D40000010000000000000001 /* InfoPlist.strings */; };
 		D10000180000000000000001 /* UrlSecurityPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000200000000000000001 /* UrlSecurityPolicyTests.swift */; };
+		D10000190000000000000001 /* IosAuthCookieBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000210000000000000001 /* IosAuthCookieBridge.swift */; };
+		D10000200000000000000001 /* NativeQrScannerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000220000000000000001 /* NativeQrScannerBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +63,8 @@
 		D20000190000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D200001A0000000000000001 /* DABERHA-AI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "DABERHA-AI.entitlements"; sourceTree = "<group>"; };
 		D20000200000000000000001 /* UrlSecurityPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UrlSecurityPolicyTests.swift; sourceTree = "<group>"; };
+		D20000210000000000000001 /* IosAuthCookieBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAuthCookieBridge.swift; sourceTree = "<group>"; };
+		D20000220000000000000001 /* NativeQrScannerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeQrScannerBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +160,8 @@
 				D20000080000000000000001 /* MediaPermissionCoordinator.swift */,
 				D20000090000000000000001 /* SpeechRecognitionBridge.swift */,
 				D20000100000000000000001 /* NotificationBridge.swift */,
+				D20000210000000000000001 /* IosAuthCookieBridge.swift */,
+				D20000220000000000000001 /* NativeQrScannerBridge.swift */,
 			);
 			path = Bridges;
 			sourceTree = "<group>";
@@ -313,6 +319,8 @@
 				D10000120000000000000001 /* DaberhaWebContainerView.swift in Sources */,
 				D10000130000000000000001 /* ContentView.swift in Sources */,
 				D10000140000000000000001 /* OfflineRecoveryView.swift in Sources */,
+				D10000190000000000000001 /* IosAuthCookieBridge.swift in Sources */,
+				D10000200000000000000001 /* NativeQrScannerBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -402,7 +410,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "DABERHA-AI/DABERHA-AI.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DABERHA-AI/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -410,7 +418,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios;
 				PRODUCT_MODULE_NAME = DABERHA_AI;
 				PRODUCT_NAME = "DABERHA AI";
@@ -428,7 +436,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "DABERHA-AI/DABERHA-AI.entitlements";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DABERHA-AI/Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -436,7 +444,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios;
 				PRODUCT_MODULE_NAME = DABERHA_AI;
 				PRODUCT_NAME = "DABERHA AI";
@@ -452,10 +460,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -469,10 +477,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.daberha.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

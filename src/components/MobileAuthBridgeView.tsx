@@ -67,10 +67,12 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     user,
     loading: authLoading,
     isAndroidApp,
+    isIosApp,
     isTvDevice,
     loginWithGoogle,
     consumeGoogleRedirectResult,
     completeAndroidTvGoogleSession,
+    completeIosGoogleSession,
     loginWithEmail,
     registerWithEmail,
     verifyLoginOtp,
@@ -92,12 +94,14 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     const packageName = sanitizeAndroidPackageName(params.get('pkg'));
     const fromParam = (params.get('from') || '').trim().toLowerCase();
     const fromApk = fromParam === 'apk';
+    const fromIos = fromParam === 'ios';
     const fromTvParam = fromParam === 'tv';
     const parsedComplete = parseMobileCallbackParams(search);
-    return { initialTab, returnTo, packageName, fromApk, fromTvParam, parsedComplete };
+    return { initialTab, returnTo, packageName, fromApk, fromIos, fromTvParam, parsedComplete };
   }, []);
 
   const isTvFlow = isTvDevice || initialQuery.fromTvParam;
+  const isIosFlow = isIosApp || initialQuery.fromIos;
 
   // Shared UI state (never renders a blank white screen)
   const [status, setStatus] = useState<'idle' | 'working' | 'success' | 'cancelled' | 'error'>(
@@ -233,6 +237,12 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
             window.location.href = strategy.autoNavigateUrl!;
           }, 260);
         }
+      } else if (isIosFlow) {
+        // iOS ASWebAuthenticationSession captures `daberha://auth/callback?...` directly and returns to the app
+        setAutoReturnAttempted(true);
+        window.setTimeout(() => {
+          window.location.href = urls.customSchemeUrl;
+        }, 180);
       } else {
         // Standard Mobile APK behavior — 100% unchanged
         setAutoReturnAttempted(true);
@@ -252,6 +262,7 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     initialQuery.fromApk,
     initialQuery.packageName,
     initialQuery.returnTo,
+    isIosFlow,
     isTvFlow,
     onNavigate,
     origin,
@@ -267,7 +278,9 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     const checkGoogleRedirect = async () => {
       const res = isTvFlow
         ? await completeAndroidTvGoogleSession()
-        : await consumeGoogleRedirectResult();
+        : isIosFlow
+          ? await completeIosGoogleSession()
+          : await consumeGoogleRedirectResult();
       if (cancelled) return;
       if (res.handled) {
         if (res.ok) {
@@ -284,8 +297,10 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     };
   }, [
     mode,
+    isIosFlow,
     isTvFlow,
     completeAndroidTvGoogleSession,
+    completeIosGoogleSession,
     consumeGoogleRedirectResult,
     issueAndReturnToApp,
   ]);
@@ -368,8 +383,8 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
 
         window.setTimeout(() => {
           if (cancelled) return;
-          if (isAndroidApp) {
-            // Top-level navigation triggers MainActivity.onPageFinished -> CookieManager.flush()
+          if (isAndroidApp || isIosApp) {
+            // Top-level navigation triggers MainActivity.onPageFinished / WKNavigationDelegate.didFinish
             // so the HttpOnly session cookie is guaranteed persisted to disk across app restarts.
             window.location.replace(safeDestination);
           } else {
@@ -393,6 +408,7 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     initialQuery.parsedComplete,
     completeMobileBridgeCode,
     isAndroidApp,
+    isIosApp,
     isTvFlow,
     onNavigate,
     refreshProfile,
@@ -405,9 +421,9 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
     setStatus('working');
     setMessage('جارٍ الاتصال بحساب Google الآمن...');
     const res = await loginWithGoogle(
-      isTvFlow
+      isTvFlow || isIosFlow
         ? {
-            // Android TV Chrome: NEVER use popup tab (causes stuck white /__/auth/handler screen); use same-tab redirect!
+            // Android TV Chrome & iOS ASWebAuthenticationSession: NEVER use popup tab (blocked/loses opener); use same-tab redirect!
             forceRedirectOnly: true,
             returnTo: initialQuery.returnTo,
           }
@@ -565,6 +581,17 @@ export function MobileAuthBridgeView({ mode, onNavigate }: MobileAuthBridgeViewP
   };
 
   const handleRetryFromApkComplete = () => {
+    if (isIosFlow) {
+      const safeRet = sanitizeMobileReturnTo(initialQuery.parsedComplete.returnTo);
+      const qs = new URLSearchParams();
+      qs.set('mode', 'google');
+      qs.set('from', 'ios');
+      if (safeRet !== '/') {
+        qs.set('returnTo', safeRet);
+      }
+      window.location.href = `${origin.replace(/\/+$/, '')}/auth/mobile-google?${qs.toString()}`;
+      return;
+    }
     const launchUrl = buildMobileAuthLaunchUrl({
       origin,
       mode: 'google',

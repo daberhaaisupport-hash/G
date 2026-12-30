@@ -26,6 +26,7 @@ export interface SessionCookiePolicyInput {
   secure: boolean;
   isApkWebView: boolean;
   isAndroidTv: boolean;
+  isIosAppWebView?: boolean;
 }
 
 export interface SessionCookiePolicy {
@@ -86,6 +87,16 @@ export function isAndroidTvServerRequest(
 }
 
 /**
+ * Strictly detects whether an incoming HTTP request originates from the native DABERHA AI iOS WKWebView app.
+ * Independent from Android APK, Android TV, Mobile Safari, and Desktop browsers.
+ */
+export function isIosAppWebViewRequest(userAgent?: string | null): boolean {
+  const ua = String(userAgent || '');
+  if (!ua) return false;
+  return /DaberhaIosApp\//i.test(ua);
+}
+
+/**
  * Checks whether an Android TV user agent is specifically Google Chrome on Android
  * (which reliably supports `intent://...S.browser_fallback_url=...;end`), as opposed to
  * TV Bro, Downloader WebView, Puffin, or other TV browsers that fail on `intent://`.
@@ -103,6 +114,8 @@ export function isAndroidChromeCapableOfIntent(userAgent?: string | null): boole
  * Resolves the exact Set-Cookie attributes per platform without altering Mobile or Desktop:
  * - Android TV (HTTPS): `Secure; SameSite=Lax` (NO `Partitioned`) — survives top-level OAuth
  *   redirects and works across Android TV Chromium 64–135+ and TV WebViews without CHIPS/3P drops.
+ * - iOS WKWebView App (HTTPS): `Secure; SameSite=Lax` (NO `Partitioned`) — prevents CHIPS/WebKit
+ *   cookie drops across iOS 15–17+ WKHTTPCookieStore cold restarts while preserving CSRF protection.
  * - Mobile APK WebView (non-TV, HTTPS): `Secure; SameSite=None` (unchanged).
  * - Desktop & Mobile Web (non-TV, HTTPS): `Secure; SameSite=None; Partitioned` (unchanged).
  * - Local HTTP dev: `SameSite=Lax` (unchanged).
@@ -114,6 +127,9 @@ export function resolveSessionCookieAttributes(
     return { sameSite: 'Lax', secure: false, partitioned: false };
   }
   if (input.isAndroidTv) {
+    return { sameSite: 'Lax', secure: true, partitioned: false };
+  }
+  if (input.isIosAppWebView) {
     return { sameSite: 'Lax', secure: true, partitioned: false };
   }
   if (input.isApkWebView) {

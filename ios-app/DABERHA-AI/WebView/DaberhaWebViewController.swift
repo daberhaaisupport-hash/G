@@ -20,6 +20,13 @@ public final class DaberhaWebViewController: UIViewController {
 
     public let notificationBridge: NotificationBridge
     private let speechBridge: SpeechRecognitionBridge
+    private let qrScannerBridge: NativeQrScannerBridge
+    private lazy var authCookieBridge: IosAuthCookieBridge = IosAuthCookieBridge(
+        primaryOrigin: primaryOrigin,
+        primaryHost: AppConfig.primaryHost
+    ) { [weak self] launchURL in
+        self?.startExternalAuthFlow(launchURL: launchURL)
+    }
     private let permissionCoordinator = MediaPermissionCoordinator()
     private let externalAuthManager = ExternalAuthSessionManager()
     private let primaryOrigin = AppConfig.appURL
@@ -28,12 +35,17 @@ public final class DaberhaWebViewController: UIViewController {
     private var refreshControl = UIRefreshControl()
     private var progressObservation: NSKeyValueObservation?
     private var activeDownloads: [ObjectIdentifier: URL] = [:]
+    private var popupInterceptors: [ObjectIdentifier: OAuthPopupInterceptor] = [:]
     private var hasCompletedFirstLoad = false
     private var pendingDeepLinkURL: URL?
 
     public init(notificationBridge: NotificationBridge) {
         self.notificationBridge = notificationBridge
         self.speechBridge = SpeechRecognitionBridge(
+            permissionCoordinator: permissionCoordinator,
+            primaryHost: AppConfig.primaryHost
+        )
+        self.qrScannerBridge = NativeQrScannerBridge(
             permissionCoordinator: permissionCoordinator,
             primaryHost: AppConfig.primaryHost
         )
@@ -76,6 +88,8 @@ public final class DaberhaWebViewController: UIViewController {
 
         speechBridge.attach(webView: webView, presenter: self)
         notificationBridge.attach(webView: webView)
+        authCookieBridge.attach(webView: webView)
+        qrScannerBridge.attach(webView: webView, presenter: self)
 
         refreshControl.tintColor = UIColor(red: 0.220, green: 0.741, blue: 0.973, alpha: 1.0) // #38BDF8
         refreshControl.addTarget(self, action: #selector(handlePullToRefresh), for: .valueChanged)
@@ -97,11 +111,16 @@ public final class DaberhaWebViewController: UIViewController {
             }
         }
 
-        if let pending = pendingDeepLinkURL {
-            pendingDeepLinkURL = nil
-            handleIncomingDeepLink(pending)
-        } else {
-            loadHome()
+        // Restore any mirrored session cookie into WKHTTPCookieStore before the first page load
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.authCookieBridge.restorePersistedSessionCookieIfNeeded()
+            if let pending = self.pendingDeepLinkURL {
+                self.pendingDeepLinkURL = nil
+                self.handleIncomingDeepLink(pending)
+            } else {
+                self.loadHome()
+            }
         }
     }
 
@@ -118,6 +137,8 @@ public final class DaberhaWebViewController: UIViewController {
         let controller = WKUserContentController()
         controller.add(speechBridge, name: SpeechRecognitionBridge.handlerName)
         controller.add(notificationBridge, name: NotificationBridge.handlerName)
+        controller.add(authCookieBridge, name: IosAuthCookieBridge.handlerName)
+        controller.add(qrScannerBridge, name: NativeQrScannerBridge.handlerName)
 
         let speechScript = WKUserScript(
             source: SpeechRecognitionBridge.userScriptSource,
@@ -129,8 +150,20 @@ public final class DaberhaWebViewController: UIViewController {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
+        let authCookieScript = WKUserScript(
+            source: IosAuthCookieBridge.userScriptSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        let qrScannerScript = WKUserScript(
+            source: NativeQrScannerBridge.userScriptSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
         controller.addUserScript(speechScript)
         controller.addUserScript(notifScript)
+        controller.addUserScript(authCookieScript)
+        controller.addUserScript(qrScannerScript)
         config.userContentController = controller
         return config
     }
@@ -155,6 +188,7 @@ public final class DaberhaWebViewController: UIViewController {
 
     public func handleSceneDidEnterBackground() {
         speechBridge.cancelActiveSession(notifyEnd: true)
+        qrScannerBridge.dismissActiveScannerIfNeeded()
         persistCookiesToDisk()
     }
 
@@ -172,7 +206,15 @@ public final class DaberhaWebViewController: UIViewController {
             return
         }
 
-        // 2. Trusted HTTPS Universal Link to any DABERHA AI route
+        // 2. QR approval deep-link (`daberha://qr-approve?c=...`, `ai.daberha.ios://qr-approve?...`, or Universal Link `/auth/qr-approve`)
+        if let qrTarget = UrlSecurityPolicy.parseQrApproveDeepLink(url: url, primaryHost: AppConfig.primaryHost) {
+            let approveURL = UrlSecurityPolicy.buildQrApproveURL(primaryOrigin: primaryOrigin, target: qrTarget)
+            onErrorChanged?(nil)
+            webView.load(URLRequest(url: approveURL))
+            return
+        }
+
+        // 3. Trusted HTTPS Universal Link to any DABERHA AI route
         if UrlSecurityPolicy.isTrustedMediaOrigin(url, primaryHost: AppConfig.primaryHost) {
             onErrorChanged?(nil)
             webView.load(URLRequest(url: url))
@@ -185,8 +227,14 @@ public final class DaberhaWebViewController: UIViewController {
 
     private func startExternalAuthFlow(launchURL: URL) {
         speechBridge.cancelActiveSession(notifyEnd: true)
+        qrScannerBridge.dismissActiveScannerIfNeeded()
+        let normalizedURL = UrlSecurityPolicy.ensureIosAuthLaunchURL(
+            launchURL,
+            primaryOrigin: primaryOrigin,
+            fallbackReturnTo: currentSafePagePath()
+        )
         externalAuthManager.start(
-            launchURL: launchURL,
+            launchURL: normalizedURL,
             presentationWindow: view.window,
             primaryOrigin: primaryOrigin
         ) { [weak self] result in
@@ -201,8 +249,10 @@ public final class DaberhaWebViewController: UIViewController {
     }
 
     private func persistCookiesToDisk() {
-        // Accessing allCookies flushes WKHTTPCookieStore pending state on iOS
-        webView?.configuration.websiteDataStore.httpCookieStore.getAllCookies { _ in }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.authCookieBridge.syncCookiesToPersistentStorage()
+        }
     }
 
     private func currentSafePagePath() -> String {
@@ -211,6 +261,83 @@ public final class DaberhaWebViewController: UIViewController {
             return "/"
         }
         return UrlSecurityPolicy.sanitizeReturnTo(url.path)
+    }
+
+    private func handleInterceptedPopupNavigation(url: URL) {
+        let decision = UrlSecurityPolicy.evaluateNavigation(
+            url: url,
+            primaryOrigin: primaryOrigin,
+            currentPagePath: currentSafePagePath()
+        )
+        switch decision {
+        case .openExternalAuthSession(let launchURL):
+            startExternalAuthFlow(launchURL: launchURL)
+        case .loadInApp:
+            webView.load(URLRequest(url: url))
+        case .openExternalBrowser:
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        case .block:
+            break
+        }
+    }
+}
+
+// MARK: - Ephemeral Popup Interceptor (Catches Firebase `window.open('about:blank')` -> OAuth Handler)
+@MainActor
+private final class OAuthPopupInterceptor: NSObject, WKNavigationDelegate, WKUIDelegate {
+    private let onResolvedURL: (URL) -> Void
+    private let onCleanup: (ObjectIdentifier) -> Void
+    private var resolved = false
+    private weak var popupWebView: WKWebView?
+
+    init(
+        onResolvedURL: @escaping (URL) -> Void,
+        onCleanup: @escaping (ObjectIdentifier) -> Void
+    ) {
+        self.onResolvedURL = onResolvedURL
+        self.onCleanup = onCleanup
+        super.init()
+    }
+
+    func attach(popup: WKWebView) {
+        self.popupWebView = popup
+        let key = ObjectIdentifier(self)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) { [weak self] in
+            self?.teardown(key: key)
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if UrlSecurityPolicy.isPopupPlaceholderURL(url) {
+            decisionHandler(.allow)
+            return
+        }
+        decisionHandler(.cancel)
+        if !resolved {
+            resolved = true
+            onResolvedURL(url)
+        }
+        teardown(key: ObjectIdentifier(self))
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        teardown(key: ObjectIdentifier(self))
+    }
+
+    private func teardown(key: ObjectIdentifier) {
+        popupWebView?.stopLoading()
+        popupWebView?.navigationDelegate = nil
+        popupWebView?.uiDelegate = nil
+        popupWebView = nil
+        onCleanup(key)
     }
 }
 
@@ -226,11 +353,21 @@ extension DaberhaWebViewController: WKNavigationDelegate {
             return
         }
 
-        // Intercept custom deep links returning to app directly
+        // Intercept custom auth deep links returning to app directly
         if let parsed = UrlSecurityPolicy.parseMobileAuthCallback(url: targetURL, primaryHost: AppConfig.primaryHost) {
             decisionHandler(.cancel)
             let completeURL = UrlSecurityPolicy.buildMobileCompleteURL(primaryOrigin: primaryOrigin, result: parsed)
             webView.load(URLRequest(url: completeURL))
+            return
+        }
+
+        // Intercept custom QR approval deep links (`daberha://qr-approve?...`)
+        if let scheme = targetURL.scheme?.lowercased(),
+           (scheme == AppConfig.customAuthScheme || scheme == AppConfig.secondaryBundleScheme),
+           let qrTarget = UrlSecurityPolicy.parseQrApproveDeepLink(url: targetURL, primaryHost: AppConfig.primaryHost) {
+            decisionHandler(.cancel)
+            let approveURL = UrlSecurityPolicy.buildQrApproveURL(primaryOrigin: primaryOrigin, target: qrTarget)
+            webView.load(URLRequest(url: approveURL))
             return
         }
 
@@ -320,6 +457,7 @@ extension DaberhaWebViewController: WKNavigationDelegate {
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // Automatically recover from iOS WebContent jetsam termination without leaving a blank screen
         speechBridge.cancelActiveSession(notifyEnd: false)
+        qrScannerBridge.dismissActiveScannerIfNeeded()
         retryCurrentOrHome()
     }
 
@@ -387,22 +525,28 @@ extension DaberhaWebViewController: WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        guard let targetURL = navigationAction.request.url else { return nil }
-        let decision = UrlSecurityPolicy.evaluateNavigation(
-            url: targetURL,
-            primaryOrigin: primaryOrigin,
-            currentPagePath: currentSafePagePath()
-        )
-        switch decision {
-        case .openExternalAuthSession(let launchURL):
-            startExternalAuthFlow(launchURL: launchURL)
-        case .loadInApp:
-            webView.load(navigationAction.request)
-        case .openExternalBrowser:
-            UIApplication.shared.open(targetURL, options: [:], completionHandler: nil)
-        case .block:
-            break
+        let targetURL = navigationAction.request.url
+
+        // Handle Firebase `window.open('about:blank')` popup bootstrap cleanly without blocking OAuth!
+        if UrlSecurityPolicy.isPopupPlaceholderURL(targetURL) {
+            let popup = WKWebView(frame: .zero, configuration: configuration)
+            let interceptor = OAuthPopupInterceptor(
+                onResolvedURL: { [weak self] resolvedURL in
+                    self?.handleInterceptedPopupNavigation(url: resolvedURL)
+                },
+                onCleanup: { [weak self] key in
+                    self?.popupInterceptors.removeValue(forKey: key)
+                }
+            )
+            popup.navigationDelegate = interceptor
+            popup.uiDelegate = interceptor
+            popupInterceptors[ObjectIdentifier(interceptor)] = interceptor
+            interceptor.attach(popup: popup)
+            return popup
         }
+
+        guard let targetURL else { return nil }
+        handleInterceptedPopupNavigation(url: targetURL)
         return nil
     }
 

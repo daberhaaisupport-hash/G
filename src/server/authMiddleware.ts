@@ -6,6 +6,7 @@ import { adminAuth } from '../lib/firebase-admin.ts';
 import {
   ANDROID_TV_CLIENT_HEADER,
   isAndroidTvServerRequest,
+  isIosAppWebViewRequest,
   resolveSessionCookieAttributes,
 } from '../utils/androidTvAuthLogic.ts';
 import { OTP_SESSION_COOKIE_NAME, parseCookieHeader } from '../utils/otpAuthLogic.ts';
@@ -46,6 +47,10 @@ function isAndroidTvRequest(req: Request): boolean {
   );
 }
 
+function isIosAppRequest(req: Request): boolean {
+  return isIosAppWebViewRequest(String(req.headers['user-agent'] || ''));
+}
+
 export function setSessionCookie(
   req: Request,
   res: Response,
@@ -55,7 +60,13 @@ export function setSessionCookie(
   const secure = isSecureHttpRequest(req);
   const isApkWebView = isAndroidApkWebViewRequest(req);
   const isAndroidTv = isAndroidTvRequest(req);
-  const policy = resolveSessionCookieAttributes({ secure, isApkWebView, isAndroidTv });
+  const isIosAppWebView = isIosAppRequest(req);
+  const policy = resolveSessionCookieAttributes({
+    secure,
+    isApkWebView,
+    isAndroidTv,
+    isIosAppWebView,
+  });
   const safeMaxAge = Math.max(60, Math.floor(maxAgeSeconds));
   const parts = [
     `${OTP_SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
@@ -77,7 +88,13 @@ export function clearSessionCookie(req: Request, res: Response): void {
   const secure = isSecureHttpRequest(req);
   const isApkWebView = isAndroidApkWebViewRequest(req);
   const isAndroidTv = isAndroidTvRequest(req);
-  const policy = resolveSessionCookieAttributes({ secure, isApkWebView, isAndroidTv });
+  const isIosAppWebView = isIosAppRequest(req);
+  const policy = resolveSessionCookieAttributes({
+    secure,
+    isApkWebView,
+    isAndroidTv,
+    isIosAppWebView,
+  });
   const baseParts = [
     `${OTP_SESSION_COOKIE_NAME}=`,
     'Path=/',
@@ -95,8 +112,8 @@ export function clearSessionCookie(req: Request, res: Response): void {
   }
   res.append('Set-Cookie', primaryParts.join('; '));
 
-  // On Android TV HTTPS, also clear any legacy Partitioned cookie left from earlier sessions
-  if (isAndroidTv && secure) {
+  // On Android TV or iOS WKWebView HTTPS, also clear any legacy Partitioned cookie left from earlier sessions
+  if ((isAndroidTv || isIosAppWebView) && secure) {
     res.append(
       'Set-Cookie',
       [...baseParts, 'Secure', 'SameSite=None', 'Partitioned'].join('; ')

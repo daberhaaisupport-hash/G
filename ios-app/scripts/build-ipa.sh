@@ -9,8 +9,8 @@ IOS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_PATH="$IOS_ROOT/DABERHA-AI.xcodeproj"
 SCHEME="DABERHA-AI"
 EXPORT_METHOD="${EXPORT_METHOD:-ad-hoc}" # ad-hoc | app-store-connect | enterprise
-MARKETING_VERSION="${MARKETING_VERSION:-1.0.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+MARKETING_VERSION="${MARKETING_VERSION:-1.0.1}"
+BUILD_NUMBER="${BUILD_NUMBER:-2}"
 APPLE_TEAM_ID="${APPLE_TEAM_ID:-}"
 PROVISIONING_PROFILE_NAME="${PROVISIONING_PROFILE_NAME:-}"
 PROVISIONING_PROFILE_UUID="${PROVISIONING_PROFILE_UUID:-}"
@@ -50,6 +50,7 @@ mkdir -p "$BUILD_DIR" "$OUT_DIR"
 EXPORT_PLIST="$BUILD_DIR/ExportOptions.plist"
 cp "$TEMPLATE" "$EXPORT_PLIST"
 /usr/libexec/PlistBuddy -c "Set :teamID ${APPLE_TEAM_ID}" "$EXPORT_PLIST"
+/usr/libexec/PlistBuddy -c "Set :signingCertificate ${SIGNING_IDENTITY}" "$EXPORT_PLIST"
 /usr/libexec/PlistBuddy -c "Set :provisioningProfiles:ai.daberha.ios ${PROVISIONING_PROFILE_NAME}" "$EXPORT_PLIST"
 
 ARCHIVE_PATH="$BUILD_DIR/DABERHA-AI.xcarchive"
@@ -90,7 +91,7 @@ fi
 FINAL_IPA="$OUT_DIR/DABERHA-AI.ipa"
 cp "$RAW_IPA" "$FINAL_IPA"
 
-echo "==> Verifying IPA code signature, Bundle ID, Version & MinimumOS..."
+echo "==> Verifying IPA payload, signing artifacts, Apple signature, Bundle ID, Version, Build & MinimumOS..."
 VERIFY_DIR="$BUILD_DIR/verify-ipa"
 mkdir -p "$VERIFY_DIR"
 unzip -q "$FINAL_IPA" -d "$VERIFY_DIR"
@@ -100,16 +101,25 @@ if [ -z "$APP_BUNDLE" ]; then
   exit 1
 fi
 
+[ -f "$APP_BUNDLE/_CodeSignature/CodeResources" ] || { echo "ERROR: Missing _CodeSignature/CodeResources in app bundle" >&2; exit 1; }
+[ -f "$APP_BUNDLE/embedded.mobileprovision" ] || { echo "ERROR: Missing embedded.mobileprovision in app bundle" >&2; exit 1; }
+[ -f "$APP_BUNDLE/Info.plist" ] || { echo "ERROR: Missing Info.plist in app bundle" >&2; exit 1; }
+
+EXEC_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_BUNDLE/Info.plist")"
+[ -n "$EXEC_NAME" ] && [ -f "$APP_BUNDLE/$EXEC_NAME" ] || { echo "ERROR: Missing app executable ($EXEC_NAME)" >&2; exit 1; }
+
 codesign --verify --deep --strict --verbose=4 "$APP_BUNDLE" 2>&1 | tee "$OUT_DIR/codesign-verification.txt"
 codesign -dv --verbose=4 "$APP_BUNDLE" 2>&1 | tee -a "$OUT_DIR/codesign-verification.txt"
 
 ACTUAL_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")"
 ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Info.plist")"
+ACTUAL_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_BUNDLE/Info.plist")"
 ACTUAL_MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_BUNDLE/Info.plist")"
 
-[ "$ACTUAL_BUNDLE_ID" = "ai.daberha.ios" ] || { echo "ERROR: Bundle ID mismatch ($ACTUAL_BUNDLE_ID)"; exit 1; }
-[ "$ACTUAL_VERSION" = "$MARKETING_VERSION" ] || { echo "ERROR: Version mismatch ($ACTUAL_VERSION)"; exit 1; }
-[ "$ACTUAL_MIN_OS" = "15.0" ] || { echo "ERROR: MinimumOSVersion mismatch ($ACTUAL_MIN_OS)"; exit 1; }
+[ "$ACTUAL_BUNDLE_ID" = "ai.daberha.ios" ] || { echo "ERROR: Bundle ID mismatch ($ACTUAL_BUNDLE_ID)" >&2; exit 1; }
+[ "$ACTUAL_VERSION" = "$MARKETING_VERSION" ] || { echo "ERROR: Version mismatch ($ACTUAL_VERSION)" >&2; exit 1; }
+[ "$ACTUAL_BUILD" = "$BUILD_NUMBER" ] || { echo "ERROR: Build number mismatch ($ACTUAL_BUILD)" >&2; exit 1; }
+[ "$ACTUAL_MIN_OS" = "15.0" ] || { echo "ERROR: MinimumOSVersion mismatch ($ACTUAL_MIN_OS)" >&2; exit 1; }
 
 FILE_SIZE="$(stat -f%z "$FINAL_IPA")"
 FILE_SHA256="$(shasum -a 256 "$FINAL_IPA" | awk '{print $1}')"
@@ -119,12 +129,13 @@ echo "${FILE_SHA256}  DABERHA-AI.ipa" | tee "$OUT_DIR/SHA256SUMS.txt"
   echo "DABERHA AI iOS — Release IPA Verification Report"
   echo "App Name: DABERHA AI"
   echo "Bundle ID: ${ACTUAL_BUNDLE_ID}"
-  echo "Version: ${ACTUAL_VERSION} (Build ${BUILD_NUMBER})"
+  echo "Version: ${ACTUAL_VERSION} (Build ${ACTUAL_BUILD})"
   echo "Minimum iOS: ${ACTUAL_MIN_OS}"
   echo "Export Method: ${EXPORT_METHOD}"
   echo "Output File: DABERHA-AI.ipa"
   echo "File Size (bytes): ${FILE_SIZE}"
   echo "SHA-256: ${FILE_SHA256}"
+  echo "Payload & Signing Files: VERIFIED (_CodeSignature/CodeResources + embedded.mobileprovision + ${EXEC_NAME})"
   echo "Code Signature: VERIFIED (codesign --verify --deep --strict)"
 } | tee "$OUT_DIR/DABERHA_IOS_BUILD_REPORT.txt"
 

@@ -102,6 +102,46 @@ export function QrCameraScannerView({ onNavigate, onOpenAuth }: QrCameraScannerV
   const startCamera = useCallback(async () => {
     setScanError(null);
 
+    // Inside native DABERHA AI iOS app: prefer native AVFoundation QR scanner (hardware autofocus + torch)
+    const nativeIosQr =
+      typeof window !== 'undefined'
+        ? (
+            window as unknown as {
+              DaberhaIosQr?: {
+                isAvailable?: boolean;
+                openScanner?: () => Promise<{
+                  status?: 'scanned' | 'cancelled' | 'denied' | 'unavailable';
+                  rawValue?: string;
+                }>;
+              };
+            }
+          ).DaberhaIosQr
+        : undefined;
+
+    if (nativeIosQr?.isAvailable && typeof nativeIosQr.openScanner === 'function') {
+      stopCamera();
+      setCameraStatus('requesting');
+      try {
+        const nativeRes = await nativeIosQr.openScanner();
+        if (nativeRes?.status === 'scanned' && nativeRes.rawValue) {
+          setCameraStatus('idle');
+          handleDecodedRaw(nativeRes.rawValue);
+          return;
+        }
+        if (nativeRes?.status === 'cancelled') {
+          setCameraStatus('idle');
+          return;
+        }
+        if (nativeRes?.status === 'denied') {
+          setCameraStatus('denied');
+          return;
+        }
+        // If native scanner reports 'unavailable' (e.g. simulator), fall through to WebKit getUserMedia
+      } catch {
+        // Fall through smoothly to WebKit getUserMedia
+      }
+    }
+
     if (typeof window !== 'undefined' && !window.isSecureContext) {
       setCameraStatus('insecure');
       return;
@@ -119,15 +159,37 @@ export function QrCameraScannerView({ onNavigate, onOpenAuth }: QrCameraScannerV
     stopCamera();
     setCameraStatus('requesting');
 
+    const acquireStream = async (): Promise<MediaStream> => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+      } catch (primaryErr) {
+        const errName = (primaryErr as { name?: string })?.name || '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
+          throw primaryErr;
+        }
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: false,
+          });
+        } catch {
+          return await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+      }
+    };
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
+      const stream = await acquireStream();
 
       streamRef.current = stream;
       const video = videoRef.current;
@@ -136,12 +198,17 @@ export function QrCameraScannerView({ onNavigate, onOpenAuth }: QrCameraScannerV
         return;
       }
 
+      // iOS WebKit requires video element to stay rendered (not display:none) with playsinline + webkit-playsinline before play()
       video.srcObject = stream;
+      video.muted = true;
+      video.autoplay = true;
+      video.playsInline = true;
       video.setAttribute('playsinline', 'true');
+      video.setAttribute('webkit-playsinline', 'true');
+      setCameraStatus('scanning');
       await video.play();
 
       scanningRef.current = true;
-      setCameraStatus('scanning');
 
       // Prefer native BarcodeDetector when available, with universal jsQR canvas decoding fallback
       const BarcodeDetectorCtor = (
@@ -186,7 +253,7 @@ export function QrCameraScannerView({ onNavigate, onOpenAuth }: QrCameraScannerV
               if (ctx) {
                 ctx.drawImage(vid, 0, 0, w, h);
                 const imgData = ctx.getImageData(0, 0, w, h);
-                const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+                const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
                 if (decoded?.data && handleDecodedRaw(decoded.data)) {
                   return;
                 }
@@ -272,10 +339,13 @@ export function QrCameraScannerView({ onNavigate, onOpenAuth }: QrCameraScannerV
             <div className="relative rounded-2xl overflow-hidden bg-[#050A18] border border-sky-400/20 aspect-[4/3] flex items-center justify-center">
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 className={`w-full h-full object-cover ${
-                  cameraStatus === 'scanning' ? 'block' : 'hidden'
+                  cameraStatus === 'scanning'
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none absolute inset-0'
                 }`}
               />
               <canvas ref={canvasRef} className="hidden" aria-hidden="true" />

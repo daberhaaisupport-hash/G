@@ -279,6 +279,7 @@ interface AuthContextValue {
   isSubscriptionExpired: boolean;
   expiredNoticeAr: string | null;
   isAndroidApp: boolean;
+  isIosApp: boolean;
   isTvDevice: boolean;
   entitlements: PlanEntitlementsConfig | null;
   unreadNotificationCount: number;
@@ -317,6 +318,7 @@ interface AuthContextValue {
   }) => Promise<{ ok: boolean; error?: string; redirected?: boolean; launchUrl?: string }>;
   consumeGoogleRedirectResult: () => Promise<{ ok: boolean; handled: boolean; error?: string }>;
   completeAndroidTvGoogleSession: () => Promise<{ ok: boolean; handled: boolean; error?: string }>;
+  completeIosGoogleSession: () => Promise<{ ok: boolean; handled: boolean; error?: string }>;
   completeMobileBridgeCode: (
     code: string
   ) => Promise<{ ok: boolean; error?: string; returnTo?: string }>;
@@ -381,6 +383,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const isAndroidApp =
     typeof navigator !== 'undefined' && /DaberhaAndroidApp\//i.test(navigator.userAgent || '');
+  const isIosApp =
+    typeof navigator !== 'undefined' && /DaberhaIosApp\//i.test(navigator.userAgent || '');
   const isTvDevice = typeof window !== 'undefined' && getTvEnvironmentSnapshot().isTvDevice;
   const tvClientHeaders = React.useMemo<Record<string, string>>(() => {
     const headers: Record<string, string> = {};
@@ -1119,6 +1123,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [consumeGoogleRedirectResult, syncFirebaseCredentialWithServer]);
 
+  /**
+   * iOS ASWebAuthenticationSession Google redirect completion:
+   * Consumes Firebase `getRedirectResult(auth)` and falls back to waiting briefly for
+   * `onAuthStateChanged` if Safari restored `auth.currentUser` before returning from Google.
+   */
+  const completeIosGoogleSession = useCallback(async (): Promise<{
+    ok: boolean;
+    handled: boolean;
+    error?: string;
+  }> => {
+    const redirectRes = await consumeGoogleRedirectResult();
+    if (redirectRes.handled) {
+      return redirectRes;
+    }
+
+    try {
+      const { auth, onAuthStateChanged } = await loadFirebaseAuthBundle();
+      const existingUser =
+        auth.currentUser ??
+        (await new Promise<import('firebase/auth').User | null>((resolve) => {
+          let settled = false;
+          const timer = window.setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              unsub();
+              resolve(auth.currentUser ?? null);
+            }
+          }, 2500);
+          const unsub = onAuthStateChanged(auth, (u) => {
+            if (!settled) {
+              settled = true;
+              window.clearTimeout(timer);
+              unsub();
+              resolve(u);
+            }
+          });
+        }));
+
+      if (existingUser) {
+        const synced = await syncFirebaseCredentialWithServer(existingUser);
+        return { ok: synced.ok, handled: true, error: synced.error };
+      }
+      return { ok: false, handled: false };
+    } catch {
+      return {
+        ok: false,
+        handled: true,
+        error: 'تعذّر إكمال التحقق من حساب Google على iOS. يرجى المحاولة مرة أخرى.',
+      };
+    }
+  }, [consumeGoogleRedirectResult, syncFirebaseCredentialWithServer]);
+
   // Android-TV-only: recover pending Google redirect & bfcache/Chrome return sessions automatically
   // without touching Desktop or Mobile browser behavior.
   useEffect(() => {
@@ -1182,6 +1238,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           mode: 'google',
           returnTo: sanitizeMobileReturnTo(currentDest),
         });
+        window.location.href = launchUrl;
+        return { ok: true, redirected: true, launchUrl };
+      }
+
+      // Inside iOS WKWebView App (DaberhaIosApp/): route directly to Apple's ASWebAuthenticationSession with `from=ios`.
+      if (isIosApp && !options?.forceWebPopup && !options?.forceRedirectOnly) {
+        const currentDest =
+          options?.returnTo ||
+          (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/');
+        const safeReturnTo = sanitizeMobileReturnTo(currentDest);
+        const iosBridge = (
+          window as unknown as {
+            DaberhaIosAuth?: {
+              isAvailable?: boolean;
+              startGoogleAuth?: (returnTo?: string, mode?: string) => boolean;
+            };
+          }
+        ).DaberhaIosAuth;
+        const iosQs = new URLSearchParams();
+        iosQs.set('mode', 'google');
+        iosQs.set('from', 'ios');
+        if (safeReturnTo !== '/') {
+          iosQs.set('returnTo', safeReturnTo);
+        }
+        const launchUrl = `${window.location.origin.replace(/\/+$/, '')}/auth/mobile-google?${iosQs.toString()}`;
+        if (iosBridge?.isAvailable && typeof iosBridge.startGoogleAuth === 'function') {
+          const started = iosBridge.startGoogleAuth(safeReturnTo, 'google');
+          if (started) {
+            return { ok: true, redirected: true, launchUrl };
+          }
+        }
         window.location.href = launchUrl;
         return { ok: true, redirected: true, launchUrl };
       }
@@ -1261,7 +1348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [isAndroidApp, isTvDevice, syncFirebaseCredentialWithServer]
+    [isAndroidApp, isIosApp, isTvDevice, syncFirebaseCredentialWithServer]
   );
 
   const completeMobileBridgeCode = useCallback(
@@ -1297,6 +1384,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearPendingOtp();
         setUser(parsed.data.user);
         await refreshProfile();
+        if (isIosApp && typeof window !== 'undefined') {
+          const iosBridge = (
+            window as unknown as {
+              DaberhaIosAuth?: { syncCookies?: () => Promise<boolean> };
+            }
+          ).DaberhaIosAuth;
+          if (iosBridge && typeof iosBridge.syncCookies === 'function') {
+            try {
+              await iosBridge.syncCookies();
+            } catch {
+              // ignore non-fatal native cookie sync error
+            }
+          }
+        }
         return {
           ok: true,
           returnTo: sanitizeMobileReturnTo(parsed.data.returnTo),
@@ -1308,7 +1409,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [clearPendingOtp, refreshProfile]
+    [clearPendingOtp, isIosApp, refreshProfile]
   );
 
   const logout = useCallback(async () => {
@@ -1329,6 +1430,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     }
+    if (isIosApp && typeof window !== 'undefined') {
+      const iosBridge = (
+        window as unknown as {
+          DaberhaIosAuth?: { clearMirroredCookies?: () => void };
+        }
+      ).DaberhaIosAuth;
+      try {
+        iosBridge?.clearMirroredCookies?.();
+      } catch {
+        // ignore
+      }
+    }
     setUser(null);
     setSubscription(null);
     setIsSubscriptionExpired(false);
@@ -1337,7 +1450,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUnreadNotificationCount(0);
     setSettings(null);
     setQuota(null);
-  }, [apiFetch, clearPendingOtp]);
+  }, [apiFetch, clearPendingOtp, isIosApp]);
 
   return (
     <AuthContext.Provider
@@ -1347,6 +1460,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isSubscriptionExpired,
         expiredNoticeAr,
         isAndroidApp,
+        isIosApp,
         isTvDevice,
         entitlements,
         unreadNotificationCount,
@@ -1371,6 +1485,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithGoogle,
         consumeGoogleRedirectResult,
         completeAndroidTvGoogleSession,
+        completeIosGoogleSession,
         completeMobileBridgeCode,
         logout,
         refreshProfile,

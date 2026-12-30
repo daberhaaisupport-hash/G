@@ -14,15 +14,20 @@ public enum MobileAuthCallbackResult: Equatable {
     case invalid
 }
 
-/// Pure Foundation URL, OAuth, Media-Origin & Deep-Link Security Policy for DABERHA AI iOS.
+public enum QrDeepLinkTarget: Equatable {
+    case challenge(id: String)
+    case manualCode(formatted: String)
+}
+
+/// Pure Foundation URL, OAuth, Media-Origin, QR & Deep-Link Security Policy for DABERHA AI iOS.
 ///
 /// Guarantees:
 /// - Strictly enforces HTTPS for all web navigation (blocks cleartext http://, javascript:, file:, data:, userinfo URLs).
 /// - Keeps trusted DABERHA AI hosts inside WKWebView and opens external HTTPS links safely in Safari.
 /// - Intercepts Google/Firebase OAuth flows & `/auth/mobile-google` to route cleanly through `ASWebAuthenticationSession`
 ///   (preventing Google's `403 disallowed_useragent` block inside embedded WebViews).
-/// - Strictly validates incoming deep links (`daberha://auth/callback`, `ai.daberha.ios://auth/callback`) and Universal Links
-///   (`https://daberha-ai.ai.studio/auth/mobile-complete`) with 64-char hex code enforcement & open-redirect/loop sanitization.
+/// - Strictly validates incoming deep links (`daberha://auth/callback`, `ai.daberha.ios://auth/callback`,
+///   `daberha://qr-approve`, `ai.daberha.ios://qr-approve`) and Universal Links with 64-char hex enforcement & open-redirect sanitization.
 public enum UrlSecurityPolicy {
     private static let safeExternalSchemes: Set<String> = ["mailto", "tel"]
     private static let loopBlockedPrefixes: [String] = [
@@ -32,6 +37,19 @@ public enum UrlSecurityPolicy {
         "/auth/tv-callback",
         "/verify-otp",
         "/api"
+    ]
+    private static let forbiddenQrFragments: [String] = [
+        "password",
+        "passwd",
+        "cookie",
+        "session",
+        "bearer",
+        "access_token",
+        "id_token",
+        "refresh_token",
+        "pollsecret",
+        "claimtoken",
+        "eyj"
     ]
 
     public static func isTrustedAppHost(_ host: String, primaryHost: String) -> Bool {
@@ -66,6 +84,14 @@ public enum UrlSecurityPolicy {
         }
         let path = url.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return path == "auth/mobile-google" || path == "auth/mobile-auth"
+    }
+
+    /// Identifies initial blank popup URLs (`about:blank` or nil) created by Firebase `signInWithPopup`
+    /// before it assigns `popup.location = https://...firebaseapp.com/__/auth/handler`.
+    public static func isPopupPlaceholderURL(_ url: URL?) -> Bool {
+        guard let url else { return true }
+        let abs = url.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return abs.isEmpty || abs == "about:blank" || abs == "about:srcdoc"
     }
 
     /// Detects Google OAuth & Firebase Auth handler URLs that Google blocks inside embedded WKWebView.
@@ -111,6 +137,35 @@ public enum UrlSecurityPolicy {
         return components.url ?? URL(string: "https://daberha-ai.ai.studio/auth/mobile-google?mode=google&from=ios")!
     }
 
+    /// Normalizes any `/auth/mobile-google` or `/auth/mobile-auth` launch URL so iOS always passes `from=ios`
+    /// and a strictly sanitized `returnTo` when opening `ASWebAuthenticationSession`.
+    public static func ensureIosAuthLaunchURL(
+        _ url: URL,
+        primaryOrigin: URL,
+        fallbackReturnTo: String? = nil
+    ) -> URL {
+        let primaryHost = primaryOrigin.host?.lowercased() ?? "daberha-ai.ai.studio"
+        guard isMobileAuthExternalURL(url, primaryHost: primaryHost),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return buildExternalAuthLaunchURL(primaryOrigin: primaryOrigin, returnTo: fallbackReturnTo)
+        }
+        var params: [String: String] = [:]
+        for item in components.queryItems ?? [] {
+            if params[item.name] == nil {
+                params[item.name] = item.value ?? ""
+            }
+        }
+        let mode = params["mode"] ?? "google"
+        let returnTo = params["returnTo"] ?? fallbackReturnTo
+        return buildExternalAuthLaunchURL(primaryOrigin: primaryOrigin, returnTo: returnTo, mode: mode)
+    }
+
+    public static func extractReturnToFromLaunchURL(_ url: URL) -> String {
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let raw = components?.queryItems?.first(where: { $0.name == "returnTo" })?.value
+        return sanitizeReturnTo(raw)
+    }
+
     public static func evaluateNavigation(
         url: URL?,
         primaryOrigin: URL,
@@ -147,9 +202,10 @@ public enum UrlSecurityPolicy {
 
         let primaryHost = primaryOrigin.host?.lowercased() ?? "daberha-ai.ai.studio"
 
-        // Dedicated DABERHA mobile auth launch route -> open in ASWebAuthenticationSession
+        // Dedicated DABERHA mobile auth launch route -> open in ASWebAuthenticationSession with from=ios
         if isMobileAuthExternalURL(url, primaryHost: primaryHost) {
-            return .openExternalAuthSession(launchURL: url)
+            let normalized = ensureIosAuthLaunchURL(url, primaryOrigin: primaryOrigin, fallbackReturnTo: currentPagePath)
+            return .openExternalAuthSession(launchURL: normalized)
         }
 
         // Google / Firebase OAuth popup or redirect -> automatically route through DABERHA's external bridge
@@ -190,6 +246,140 @@ public enum UrlSecurityPolicy {
             return "/"
         }
         return cleanWithoutHash
+    }
+
+    /// Validates a 64-char lowercase hexadecimal token (used for mobile auth bridge codes & QR challenge IDs).
+    public static func normalizeHexToken64(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard clean.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+            return nil
+        }
+        return clean
+    }
+
+    /// Normalizes a 6-digit DABERHA manual quick-login code (supports ASCII, Arabic-Indic ٠-٩, Persian ۰-۹, hyphens/spaces).
+    public static func normalizeQrManualCode(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        var asciiDigits = ""
+        for scalar in raw.unicodeScalars {
+            let v = scalar.value
+            if v >= 0x0030 && v <= 0x0039 {
+                asciiDigits.append(Character(scalar))
+            } else if v >= 0x0660 && v <= 0x0669 {
+                asciiDigits.append(String(v - 0x0660))
+            } else if v >= 0x06F0 && v <= 0x06F9 {
+                asciiDigits.append(String(v - 0x06F0))
+            } else if CharacterSet.whitespacesAndNewlines.contains(scalar)
+                || v == 0x002D || v == 0x2013 || v == 0x2014 || v == 0x005F
+                || v == 0x200E || v == 0x200F || (v >= 0x202A && v <= 0x202E) || (v >= 0x2066 && v <= 0x2069) {
+                continue
+            } else {
+                return nil
+            }
+        }
+        guard asciiDigits.count == 6 else { return nil }
+        let idx = asciiDigits.index(asciiDigits.startIndex, offsetBy: 3)
+        return "\(asciiDigits[..<idx])-\(asciiDigits[idx...])"
+    }
+
+    /// Strictly validates incoming QR approval deep links (`daberha://qr-approve?c=...`, `ai.daberha.ios://qr-approve?c=...`,
+    /// or Universal Link `https://daberha-ai.ai.studio/auth/qr-approve?c=...` / `?code=...`).
+    public static func parseQrApproveDeepLink(
+        url: URL?,
+        primaryHost: String
+    ) -> QrDeepLinkTarget? {
+        guard let url,
+              let scheme = url.scheme?.lowercased(),
+              let host = url.host?.lowercased() else {
+            return nil
+        }
+
+        let lowerAbs = url.absoluteString.lowercased()
+        if forbiddenQrFragments.contains(where: { lowerAbs.contains($0) }) {
+            return nil
+        }
+
+        let normalizedPath = url.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let isCustomQrLink = (scheme == AppConfig.customAuthScheme || scheme == AppConfig.secondaryBundleScheme)
+            && ((host == "qr-approve" && normalizedPath.isEmpty)
+                || (host == "auth" && normalizedPath == "qr-approve"))
+
+        let isHttpsQrLink = scheme == "https"
+            && url.user == nil
+            && url.password == nil
+            && isTrustedAppHost(host, primaryHost: primaryHost)
+            && normalizedPath == "auth/qr-approve"
+
+        guard isCustomQrLink || isHttpsQrLink else {
+            return nil
+        }
+
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var params: [String: String] = [:]
+        for item in components?.queryItems ?? [] {
+            if params[item.name] == nil {
+                params[item.name] = item.value ?? ""
+            }
+        }
+
+        if let challengeId = normalizeHexToken64(params["c"]) {
+            return .challenge(id: challengeId)
+        }
+        if let manualCode = normalizeQrManualCode(params["code"]) {
+            return .manualCode(formatted: manualCode)
+        }
+        return nil
+    }
+
+    /// Strictly validates a raw string read by the native AVFoundation QR camera scanner.
+    /// Accepts ONLY official DABERHA QR approval URLs (`https://<trusted>/auth/qr-approve?c=...`),
+    /// `daberha://qr-approve?...`, direct 64-hex challenge IDs, or 6-digit manual codes.
+    public static func parseQrScanPayload(
+        _ raw: String,
+        primaryHost: String
+    ) -> QrDeepLinkTarget? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 512 else { return nil }
+
+        let lowered = trimmed.lowercased()
+        if lowered.hasPrefix("javascript:") || lowered.hasPrefix("data:") || lowered.hasPrefix("file:") || lowered.hasPrefix("vbscript:") {
+            return nil
+        }
+        if forbiddenQrFragments.contains(where: { lowered.contains($0) }) {
+            return nil
+        }
+
+        if let manual = normalizeQrManualCode(trimmed) {
+            return .manualCode(formatted: manual)
+        }
+        if let hexId = normalizeHexToken64(trimmed) {
+            return .challenge(id: hexId)
+        }
+        if let parsedURL = URL(string: trimmed) {
+            return parseQrApproveDeepLink(url: parsedURL, primaryHost: primaryHost)
+        }
+        return nil
+    }
+
+    public static func buildQrApproveURL(
+        primaryOrigin: URL,
+        target: QrDeepLinkTarget
+    ) -> URL {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = primaryOrigin.host ?? "daberha-ai.ai.studio"
+        components.port = primaryOrigin.port
+        components.path = "/auth/qr-approve"
+
+        switch target {
+        case .challenge(let id):
+            components.queryItems = [URLQueryItem(name: "c", value: id)]
+        case .manualCode(let formatted):
+            components.queryItems = [URLQueryItem(name: "code", value: formatted)]
+        }
+
+        return components.url ?? URL(string: "https://daberha-ai.ai.studio/auth/qr-approve")!
     }
 
     /// Validates incoming custom URL scheme (`daberha://auth/callback`, `ai.daberha.ios://auth/callback`)
@@ -237,8 +427,7 @@ public enum UrlSecurityPolicy {
             return .error(reason: isSafeErr ? rawErr : "auth_failed", returnTo: safeReturnTo)
         }
 
-        let code = (params["code"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if code.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil {
+        if let code = normalizeHexToken64(params["code"]) {
             return .success(code: code, returnTo: safeReturnTo)
         }
 
@@ -277,9 +466,10 @@ public enum UrlSecurityPolicy {
             items.append(URLQueryItem(name: "status", value: "error"))
             items.append(URLQueryItem(name: "error", value: "invalid_code"))
         }
+        items.append(URLQueryItem(name: "from", value: "ios"))
 
         components.queryItems = items
-        return components.url ?? URL(string: "https://daberha-ai.ai.studio/auth/mobile-complete?status=error&error=invalid_code")!
+        return components.url ?? URL(string: "https://daberha-ai.ai.studio/auth/mobile-complete?status=error&error=invalid_code&from=ios")!
     }
 
     public static func normalizeSpeechLocaleIdentifier(_ raw: String?) -> String {
