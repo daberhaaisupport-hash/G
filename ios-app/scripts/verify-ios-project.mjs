@@ -202,44 +202,44 @@ runCheck('AppIcon.appiconset PNGs opaque RGB with exact pixel dimensions & Launc
   }
 });
 
-// 6. ExportOptions, macOS build script, and GitHub Actions macOS workflow
-runCheck('ExportOptions plists, build-ipa.sh & GitHub Actions macos-15 workflow security', () => {
-  for (const name of ['ExportOptions-AppStore.plist', 'ExportOptions-AdHoc.plist', 'ExportOptions-Enterprise.plist']) {
-    const text = readText(`ios-app/ExportOptions/${name}`);
-    assert.match(text, /<key>ai\.daberha\.ios<\/key>/);
-    assert.match(text, /<key>signingStyle<\/key>\s*<string>manual<\/string>/);
-  }
-  const script = readText('ios-app/scripts/build-ipa.sh');
-  assert.match(script, /DABERHA-AI\.ipa/);
-  assert.match(script, /codesign --verify --deep --strict/);
-  assert.match(script, /\/usr\/libexec\/PlistBuddy/);
-  assert.equal(/sed\s+\\/.test(script), false, 'build-ipa.sh must use PlistBuddy instead of sed for ExportOptions.plist');
-
-  const wf = readText('.github/workflows/build-ios-ipa.yml');
-  assert.match(wf, /runs-on:\s*macos-15/);
-  assert.match(wf, /IOS_CERTIFICATE_BASE64/);
-  assert.match(wf, /IOS_PROVISIONING_PROFILE_BASE64/);
-  assert.match(wf, /openssl rand -hex 32/);
-  assert.match(wf, /::add-mask::/);
-  assert.match(wf, /chmod 600/);
-  assert.match(wf, /DABERHA-AI\.ipa/);
-  assert.match(wf, /security delete-keychain/);
-  // Ensure secrets are never echoed or logged
-  assert.equal(/echo[^\n]*\$(CERT_B64|CERT_PASS|PROFILE_B64|KEYCHAIN_PASS)/.test(wf), false, 'Workflow must never echo signing secrets');
-
-  // Also verify Unsigned IPA (KSign) script & macos-15 workflow require ZERO Apple signing secrets
+// 6. Unsigned IPA macOS build script and GitHub Actions macos-15 workflow
+runCheck('build-unsigned-ipa.sh & GitHub Actions build-unsigned-ios-ipa.yml (KSign, zero signing secrets)', () => {
   const unsignedScript = readText('ios-app/scripts/build-unsigned-ipa.sh');
   assert.match(unsignedScript, /DABERHA-AI-unsigned\.ipa/);
   assert.match(unsignedScript, /CODE_SIGNING_ALLOWED=NO/);
+  assert.match(unsignedScript, /ai\.daberha\.ios/);
   assert.match(unsignedScript, /Mach-O/);
+  assert.match(unsignedScript, /arm64/);
+  assert.match(unsignedScript, /\/usr\/libexec\/PlistBuddy/);
   assert.match(unsignedScript, /KSign/);
 
-  const unsignedWf = readText('.github/workflows/build-ios-unsigned-ipa.yml');
+  // Ensure the old signed workflow and duplicate file are removed
+  assert.equal(
+    fs.existsSync(path.join(repoRoot, '.github/workflows/build-ios-ipa.yml')),
+    false,
+    'Old signed workflow build-ios-ipa.yml should be replaced by build-unsigned-ios-ipa.yml'
+  );
+  assert.equal(
+    fs.existsSync(path.join(repoRoot, '.github/workflows/build-ios-unsigned-ipa.yml')),
+    false,
+    'Duplicate workflow build-ios-unsigned-ipa.yml should be removed'
+  );
+
+  const unsignedWf = readText('.github/workflows/build-unsigned-ios-ipa.yml');
+  assert.match(unsignedWf, /^name:\s*Build Unsigned DABERHA AI iOS IPA \(KSign\)$/m);
+  assert.match(unsignedWf, /workflow_dispatch:/);
   assert.match(unsignedWf, /runs-on:\s*macos-15/);
+  assert.match(unsignedWf, /CODE_SIGNING_ALLOWED=NO/);
+  assert.match(unsignedWf, /ios-app\/DABERHA-AI\.xcodeproj/);
   assert.match(unsignedWf, /DABERHA AI iOS Unsigned Release/);
   assert.match(unsignedWf, /DABERHA-AI-unsigned\.ipa/);
+  assert.match(unsignedWf, /ios-v\$\{MARKETING_VERSION\}-b\$\{BUILD_NUMBER\}-unsigned/);
   assert.match(unsignedWf, /KSign/);
-  assert.equal(/IOS_CERTIFICATE_BASE64|IOS_PROVISIONING_PROFILE_BASE64|IOS_TEAM_ID/.test(unsignedWf), false, 'Unsigned workflow must not require Apple signing secrets');
+  assert.equal(
+    /IOS_CERTIFICATE_BASE64|IOS_CERTIFICATE_PASSWORD|IOS_PROVISIONING_PROFILE_BASE64|IOS_TEAM_ID|security import|security create-keychain|mobileprovision/i.test(unsignedWf),
+    false,
+    'Unsigned workflow must not require Apple signing secrets, certificates, keychains, or provisioning profiles'
+  );
 
   // Verify Firebase hidden /__/auth/iframe does not trigger OAuth interception + QR/OAuth hardening present
   const policy = readText('ios-app/DABERHA-AI/Security/UrlSecurityPolicy.swift');
