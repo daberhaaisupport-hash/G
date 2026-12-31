@@ -1,0 +1,95 @@
+workflows:
+  ios-unsigned-ipa:
+    name: DABERHA AI iOS Unsigned IPA (KSign)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "ios-app/DABERHA-AI.xcodeproj"
+        XCODE_SCHEME: "DABERHA-AI"
+        APP_NAME: "DABERHA AI"
+        BUNDLE_ID: "ai.daberha.ios"
+        MARKETING_VERSION: "1.0.1"
+        BUILD_NUMBER: "2"
+        MIN_IOS_VERSION: "15.0"
+        CODE_SIGNING_ALLOWED: "NO"
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+
+    scripts:
+      - name: 1. Inspect macOS/Xcode environment & verify project paths
+        script: |
+          set -euo pipefail
+          echo "Host OS: $(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+          echo "Host Arch: $(uname -m)"
+          xcodebuild -version
+          xcrun --version
+
+          test -d "$XCODE_PROJECT"
+          test -f "$XCODE_PROJECT/project.pbxproj"
+          test -f "$XCODE_PROJECT/xcshareddata/xcschemes/${XCODE_SCHEME}.xcscheme"
+          test -f "ios-app/DABERHA-AI/Info.plist"
+          test -f "ios-app/scripts/build-unsigned-ipa.sh"
+
+          echo "==> Listing Xcode project targets and shared schemes:"
+          xcodebuild -list -project "$XCODE_PROJECT"
+
+          if command -v node >/dev/null 2>&1; then
+            echo "==> Running iOS project integrity checks:"
+            node ios-app/scripts/verify-ios-project.mjs
+          fi
+
+      - name: 2. Build, package & verify unsigned DABERHA-AI.ipa (CODE_SIGNING_ALLOWED=NO)
+        script: |
+          set -euo pipefail
+          chmod +x ios-app/scripts/build-unsigned-ipa.sh
+          MARKETING_VERSION="$MARKETING_VERSION" \
+          BUILD_NUMBER="$BUILD_NUMBER" \
+          CODE_SIGNING_ALLOWED="NO" \
+          ios-app/scripts/build-unsigned-ipa.sh
+
+      - name: 3. Verify exported IPA artifact, size & SHA-256 checksum
+        script: |
+          set -euo pipefail
+          IPA_PATH="ios-app/dist-unsigned/DABERHA-AI.ipa"
+          SHA_PATH="ios-app/dist-unsigned/SHA256SUMS.txt"
+          REPORT_PATH="ios-app/dist-unsigned/DABERHA_IOS_UNSIGNED_BUILD_REPORT.txt"
+
+          test -s "$IPA_PATH"
+          test -s "$SHA_PATH"
+          test -s "$REPORT_PATH"
+
+          FILE_SIZE="$(stat -f%z "$IPA_PATH")"
+          FILE_SHA256="$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
+
+          (
+            cd ios-app/dist-unsigned
+            shasum -a 256 -c SHA256SUMS.txt
+          )
+
+          echo "============================================================"
+          echo "Codemagic Unsigned IPA Artifact Verification Summary"
+          echo "============================================================"
+          echo "App Name:      $APP_NAME"
+          echo "Bundle ID:     $BUNDLE_ID"
+          echo "Version:       $MARKETING_VERSION (Build $BUILD_NUMBER)"
+          echo "Minimum iOS:   $MIN_IOS_VERSION"
+          echo "Signing Mode:  UNSIGNED (CODE_SIGNING_ALLOWED=NO / KSign)"
+          echo "Artifact Path: $IPA_PATH"
+          echo "File Size:     ${FILE_SIZE} bytes"
+          echo "SHA-256:       $FILE_SHA256"
+          echo "============================================================"
+
+    artifacts:
+      - ios-app/dist-unsigned/DABERHA-AI.ipa
+      - ios-app/dist-unsigned/SHA256SUMS.txt
+      - ios-app/dist-unsigned/DABERHA_IOS_UNSIGNED_BUILD_REPORT.txt
