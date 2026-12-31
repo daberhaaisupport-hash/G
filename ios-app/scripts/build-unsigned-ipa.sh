@@ -36,11 +36,11 @@ echo "    Marketing Version: $MARKETING_VERSION (Build $BUILD_NUMBER)"
 echo "    Minimum iOS:       $EXPECTED_MIN_IOS"
 echo "    Signing Mode:      UNSIGNED (CODE_SIGNING_ALLOWED=NO — requires KSign later)"
 
-rm -rf "$BUILD_ROOT" "$OUTPUT_DIR"
-mkdir -p "$PRODUCTS_DIR" "$STAGE_DIR/Payload" "$VERIFY_DIR" "$OUTPUT_DIR"
+rm -rf "$PRODUCTS_DIR" "$BUILD_ROOT" "$OUTPUT_DIR"
+mkdir -p "$STAGE_DIR/Payload" "$VERIFY_DIR" "$OUTPUT_DIR"
 
 echo "==> Step 1/4: Compiling Release iphoneos arm64 binary without Apple signing..."
-xcodebuild clean build \
+xcodebuild build \
   -project "$PROJECT_PATH" \
   -scheme "$SCHEME" \
   -configuration Release \
