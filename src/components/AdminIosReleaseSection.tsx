@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { parseJsonResponse } from '../utils/safeJson';
@@ -25,6 +26,8 @@ export function AdminIosReleaseSection() {
   const { apiFetch } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [selectedIpaFile, setSelectedIpaFile] = useState<File | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedSha, setCopiedSha] = useState(false);
@@ -85,6 +88,52 @@ export function AdminIosReleaseSection() {
     void loadIosRelease();
   }, [loadIosRelease]);
 
+  const handleUploadIpa = async () => {
+    if (!selectedIpaFile) {
+      setError('يرجى اختيار ملف DABERHA-AI.ipa أولاً.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setUploading(true);
+    try {
+      const arrayBuf = await selectedIpaFile.arrayBuffer();
+      const res = await apiFetch('/api/admin/ios-release/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-IPA-Version': version.trim() || '1.0.1',
+          'X-IPA-Build': String(Number(buildNumber) || 2),
+          'X-IPA-Filename': encodeURIComponent(selectedIpaFile.name || 'DABERHA-AI.ipa'),
+          'X-IPA-Min-Ios': encodeURIComponent(minIosVersion.trim() || 'iOS 15.0+'),
+          'X-IPA-Signing-Mode': signingMode,
+          ...(releasePageUrl.trim() ? { 'X-IPA-Release-Url': releasePageUrl.trim() } : {}),
+        },
+        body: arrayBuf,
+      });
+      const parsed = await parseJsonResponse<{
+        ok?: boolean;
+        message?: string;
+        publicStatus?: PublicIosReleasePayload;
+        error?: string;
+      }>(res, 'تعذّر رفع ملف IPA إلى تخزين الموقع.');
+      if (!parsed.ok || !parsed.data?.ok) {
+        setError(parsed.errorAr || parsed.data?.error || 'تعذّر التحقق من ملف IPA المرفوع.');
+        return;
+      }
+      setPublicStatus(parsed.data.publicStatus || null);
+      setSelectedIpaFile(null);
+      setNotice(
+        parsed.data.message ||
+          'تم رفع DABERHA-AI.ipa إلى تخزين الموقع وحساب SHA-256 وتفعيل التنزيل بنجاح.'
+      );
+    } catch {
+      setError('تعذّر الاتصال بالخادم أثناء رفع ملف IPA.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -98,7 +147,7 @@ export function AdminIosReleaseSection() {
           externalUrl: externalUrl.trim(),
           releasePageUrl: releasePageUrl.trim() || null,
           signingMode,
-          fileName: signingMode === 'unsigned_ksign' ? 'DABERHA-AI-unsigned.ipa' : 'DABERHA-AI.ipa',
+          fileName: 'DABERHA-AI.ipa',
           version: version.trim() || '1.0.1',
           buildNumber: Number(buildNumber) || 2,
           sha256: sha256.trim().toLowerCase(),
@@ -250,6 +299,37 @@ export function AdminIosReleaseSection() {
         )}
       </div>
 
+      {/* Direct Website Storage Upload for DABERHA-AI.ipa */}
+      <div className="rounded-xl bg-indigo-500/[0.06] border border-indigo-400/25 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs sm:text-sm font-bold text-indigo-100">
+              رفع ملف DABERHA-AI.ipa مباشرة إلى تخزين الموقع (Server Storage)
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              يتحقق الخادم من سلامة ZIP ومجلد Payload/*.app/Info.plist ويحسب الحجم وSHA-256 تلقائياً ويفعّل التنزيل المباشر عبر /api/public/ios-release/file.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <input
+            type="file"
+            accept=".ipa,application/octet-stream"
+            onChange={(e) => setSelectedIpaFile(e.target.files?.[0] || null)}
+            className="flex-1 text-xs text-slate-200 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-indigo-500/20 file:text-indigo-200 hover:file:bg-indigo-500/30"
+          />
+          <button
+            type="button"
+            disabled={uploading || !selectedIpaFile}
+            onClick={() => void handleUploadIpa()}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold disabled:opacity-50 shrink-0"
+          >
+            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            <span>{uploading ? 'جارٍ الرفع والفحص...' : 'رفع DABERHA-AI.ipa للموقع'}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Form */}
       <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -271,7 +351,7 @@ export function AdminIosReleaseSection() {
 
           <div className="space-y-1.5 md:col-span-2">
             <label className="block text-xs text-slate-300">
-              رابط تنزيل IPA المباشر (GitHub Release Direct Asset URL — HTTPS)
+              أو ربط رابط تنزيل IPA المباشر (GitHub Release Direct Asset URL — HTTPS)
             </label>
             <input
               type="url"
@@ -281,7 +361,7 @@ export function AdminIosReleaseSection() {
               onChange={(e) => setExternalUrl(e.target.value)}
               placeholder={
                 signingMode === 'unsigned_ksign'
-                  ? 'https://github.com/OWNER/REPO/releases/download/ios-v1.0.1-b2-unsigned/DABERHA-AI-unsigned.ipa'
+                  ? 'https://github.com/OWNER/REPO/releases/download/ios-v1.0.1-b2-unsigned/DABERHA-AI.ipa'
                   : 'https://github.com/OWNER/REPO/releases/download/ios-v1.0.1-b2/DABERHA-AI.ipa'
               }
               className="w-full rounded-xl bg-[#070A14] border border-white/15 px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"

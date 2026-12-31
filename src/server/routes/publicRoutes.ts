@@ -23,7 +23,11 @@ import {
   resolveArchivedServerApkForDownload,
   resolveVerifiedServerApkForDownload,
 } from '../androidReleaseService.ts';
-import { getPublicIosReleaseStatus } from '../iosReleaseService.ts';
+import {
+  IOS_RELEASE_BLOB_SETTING_KEY,
+  getPublicIosReleaseStatus,
+  resolveVerifiedServerIpaForDownload,
+} from '../iosReleaseService.ts';
 import {
   getPublicHumanVerificationConfig,
   HUMAN_VERIFICATION_POLICY_KEY,
@@ -122,6 +126,32 @@ publicRouter.get('/ios-release', createRateLimitMiddleware('api'), async (_req, 
   }
 });
 
+// GET /api/public/ios-release/file — Streams verified website-hosted DABERHA-AI.ipa with real SHA-256 header
+publicRouter.get('/ios-release/file', createRateLimitMiddleware('api'), async (_req, res) => {
+  try {
+    await ensurePlatformSeeded();
+    const resolved = await resolveVerifiedServerIpaForDownload();
+    if (!resolved) {
+      return res.status(404).json({
+        error: 'ملف DABERHA-AI.ipa غير مرفوع في تخزين الموقع حالياً.',
+      });
+    }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${resolved.downloadFileName}"`
+    );
+    res.setHeader('Content-Length', String(resolved.fileSizeBytes));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Checksum-SHA256', resolved.sha256);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.sendFile(resolved.filePath);
+  } catch (err) {
+    console.error('Public ios-release file download error:', err);
+    return res.status(500).json({ error: 'تعذّر تنزيل ملف IPA حالياً.' });
+  }
+});
+
 interface CachedPublicConfigPayload {
   plans: unknown[];
   tools: unknown[];
@@ -178,6 +208,7 @@ publicRouter.get('/config', async (_req, res) => {
         .where(
           and(
             ne(siteSettings.key, ANDROID_RELEASE_BLOB_SETTING_KEY),
+            ne(siteSettings.key, IOS_RELEASE_BLOB_SETTING_KEY),
             ne(siteSettings.key, MANUAL_TRANSFER_CONFIG_SETTING_KEY),
             ne(siteSettings.key, HUMAN_VERIFICATION_POLICY_KEY),
             ne(siteSettings.key, HUMAN_VERIFICATION_STATS_KEY),

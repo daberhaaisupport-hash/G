@@ -87,6 +87,7 @@ import {
   getPublicIosReleaseStatus,
   loadIosReleaseManifest,
   saveExternalIosRelease,
+  saveUploadedIpaRelease,
 } from '../iosReleaseService.ts';
 import {
   getSelfImprovementDashboardSnapshot,
@@ -1494,6 +1495,67 @@ adminRouter.put('/ios-release', async (req: AuthRequest, res) => {
     return res.status(500).json({ error: 'تعذّر حفظ إصدار تطبيق iOS حالياً.' });
   }
 });
+
+// POST /api/admin/ios-release/upload — Admin-only binary IPA upload into isolated website storage with real SHA-256
+adminRouter.post(
+  '/ios-release/upload',
+  express.raw({
+    type: ['application/octet-stream', 'application/zip', 'application/x-ios-app'],
+    limit: '250mb',
+  }),
+  async (req: AuthRequest, res) => {
+    try {
+      await ensurePlatformSeeded();
+      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (buffer.byteLength === 0) {
+        return res.status(400).json({ error: 'لم يتم استلام بيانات ملف IPA.' });
+      }
+
+      const rawVersion = String(req.headers['x-ipa-version'] || '1.0.1').trim();
+      const rawBuildNumber = Number(req.headers['x-ipa-build'] || 2);
+      const rawFileName = decodeURIComponent(String(req.headers['x-ipa-filename'] || 'DABERHA-AI.ipa'));
+      const rawMinOs = decodeURIComponent(String(req.headers['x-ipa-min-ios'] || 'iOS 15.0+'));
+      const rawSigningMode = String(req.headers['x-ipa-signing-mode'] || 'unsigned_ksign').trim();
+      const rawReleasePageUrl = String(req.headers['x-ipa-release-url'] || '').trim() || null;
+
+      const result = await saveUploadedIpaRelease({
+        buffer,
+        originalFileName: rawFileName,
+        version: rawVersion,
+        buildNumber: Number.isInteger(rawBuildNumber) && rawBuildNumber > 0 ? rawBuildNumber : 2,
+        signingMode: rawSigningMode === 'signed' ? 'signed' : 'unsigned_ksign',
+        minIosVersion: rawMinOs,
+        releasePageUrl: rawReleasePageUrl,
+        enabled: true,
+      });
+
+      if (!result.ok) {
+        return res.status(400).json({ error: result.errorAr || 'ملف IPA غير صالح.' });
+      }
+
+      await logSecurityEvent({
+        actorUserId: req.dbUser!.id,
+        actorEmail: req.dbUser!.email,
+        action: 'ADMIN_UPLOAD_IOS_IPA',
+        targetType: 'ios_release',
+        ipAddress: getClientIp(req),
+        severity: 'info',
+        details: `version=${rawVersion} · build=${rawBuildNumber} · size=${buffer.byteLength} · sha256=${result.publicStatus?.sha256 || ''}`,
+      });
+
+      const manifest = await loadIosReleaseManifest();
+      return res.json({
+        ok: true,
+        manifest,
+        publicStatus: result.publicStatus,
+        message: 'تم فحص ملف DABERHA-AI.ipa وحفظه في تخزين الموقع وحساب بصمة SHA-256 الحقيقية وتفعيل التنزيل بنجاح.',
+      });
+    } catch (err) {
+      console.error('Admin upload iOS IPA error:', err);
+      return res.status(500).json({ error: 'تعذّر رفع ومعالجة ملف IPA.' });
+    }
+  }
+);
 
 adminRouter.delete('/ios-release', async (req: AuthRequest, res) => {
   try {

@@ -202,10 +202,10 @@ runCheck('AppIcon.appiconset PNGs opaque RGB with exact pixel dimensions & Launc
   }
 });
 
-// 6. Unsigned IPA macOS build script and GitHub Actions macos-15 workflow
+// 6. Unsigned IPA macOS build script and GitHub Actions macOS workflow
 runCheck('build-unsigned-ipa.sh & GitHub Actions build-unsigned-ios-ipa.yml (KSign, zero signing secrets)', () => {
   const unsignedScript = readText('ios-app/scripts/build-unsigned-ipa.sh');
-  assert.match(unsignedScript, /DABERHA-AI-unsigned\.ipa/);
+  assert.match(unsignedScript, /DABERHA-AI\.ipa/);
   assert.match(unsignedScript, /CODE_SIGNING_ALLOWED=NO/);
   assert.match(unsignedScript, /ai\.daberha\.ios/);
   assert.match(unsignedScript, /Mach-O/);
@@ -228,11 +228,11 @@ runCheck('build-unsigned-ipa.sh & GitHub Actions build-unsigned-ios-ipa.yml (KSi
   const unsignedWf = readText('.github/workflows/build-unsigned-ios-ipa.yml');
   assert.match(unsignedWf, /^name:\s*Build Unsigned DABERHA AI iOS IPA \(KSign\)$/m);
   assert.match(unsignedWf, /workflow_dispatch:/);
-  assert.match(unsignedWf, /runs-on:\s*macos-15/);
+  assert.match(unsignedWf, /macos-latest/);
   assert.match(unsignedWf, /CODE_SIGNING_ALLOWED=NO/);
   assert.match(unsignedWf, /ios-app\/DABERHA-AI\.xcodeproj/);
   assert.match(unsignedWf, /DABERHA AI iOS Unsigned Release/);
-  assert.match(unsignedWf, /DABERHA-AI-unsigned\.ipa/);
+  assert.match(unsignedWf, /DABERHA-AI\.ipa/);
   assert.match(unsignedWf, /ios-v\$\{MARKETING_VERSION\}-b\$\{BUILD_NUMBER\}-unsigned/);
   assert.match(unsignedWf, /KSign/);
   assert.equal(

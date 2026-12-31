@@ -8,6 +8,7 @@ import {
   buildPublicIosReleasePayload,
   validateExternalIpaUrl,
   validateIosReleasePageUrl,
+  validateIpaBinaryBuffer,
 } from './iosReleaseLogic';
 
 const VALID_SHA = 'b1c2d3e4f5061728394a5b6c7d8e9f01b1c2d3e4f5061728394a5b6c7d8e9f01';
@@ -147,4 +148,73 @@ test('buildPublicIosReleasePayload handles unsigned_ksign IPA honestly with KSig
   assert.match(unsignedReady.integrityNoteAr, /Safari/);
   assert.match(unsignedReady.integrityNoteEn, /Safari/);
 });
+
+test('validateIpaBinaryBuffer accepts valid IPA ZIP with Payload/*.app/Info.plist and rejects corrupt/incomplete files', () => {
+  // Build a realistic 12 KB mock ZIP buffer with Local File Header, Payload/*.app/Info.plist, and EOCD
+  const validBuf = Buffer.alloc(12_288, 0x41);
+  // PK\x03\x04 local header
+  validBuf[0] = 0x50;
+  validBuf[1] = 0x4b;
+  validBuf[2] = 0x03;
+  validBuf[3] = 0x04;
+  validBuf.write('Payload/DABERHA AI.app/Info.plist', 64, 'latin1');
+  // PK\x05\x06 EOCD at end
+  const eocdPos = validBuf.length - 22;
+  validBuf[eocdPos] = 0x50;
+  validBuf[eocdPos + 1] = 0x4b;
+  validBuf[eocdPos + 2] = 0x05;
+  validBuf[eocdPos + 3] = 0x06;
+
+  assert.equal(validateIpaBinaryBuffer(validBuf, 'DABERHA-AI.ipa').valid, true);
+  // Wrong extension
+  assert.equal(validateIpaBinaryBuffer(validBuf, 'DABERHA-AI.apk').valid, false);
+  // Too small
+  assert.equal(validateIpaBinaryBuffer(Buffer.from('PK\x03\x04'), 'DABERHA-AI.ipa').valid, false);
+  // Corrupt magic header
+  const badHeader = Buffer.from(validBuf);
+  badHeader[0] = 0x00;
+  assert.equal(validateIpaBinaryBuffer(badHeader, 'DABERHA-AI.ipa').valid, false);
+  // Missing EOCD (truncated upload)
+  const truncated = Buffer.from(validBuf);
+  truncated[eocdPos] = 0x00;
+  assert.equal(validateIpaBinaryBuffer(truncated, 'DABERHA-AI.ipa').valid, false);
+  // Missing Payload/*.app/Info.plist
+  const noPayload = Buffer.from(validBuf);
+  noPayload.write('AndroidManifest.xml              ', 64, 'latin1');
+  assert.equal(validateIpaBinaryBuffer(noPayload, 'DABERHA-AI.ipa').valid, false);
+});
+
+test('buildPublicIosReleasePayload exposes /api/public/ios-release/file for verified server_storage DABERHA-AI.ipa', () => {
+  const hosted = buildPublicIosReleasePayload({
+    manifest: {
+      storageKind: 'server_storage',
+      signingMode: 'unsigned_ksign',
+      version: '1.0.1',
+      buildNumber: 2,
+      bundleId: 'ai.daberha.ios',
+      fileName: 'DABERHA-AI.ipa',
+      fileSizeBytes: 3_145_728,
+      sha256: VALID_SHA,
+      updatedAtIso: '2026-12-30T18:10:00.000Z',
+      minIosVersion: 'iOS 15.0+',
+      externalUrl: null,
+      storedFileKey: 'daberha-ai-ios.ipa.bin',
+      releasePageUrl: null,
+      changelog: [],
+      changelogEn: [],
+      verifiedAtIso: '2026-12-30T18:10:00.000Z',
+      verifiedSourceNoteAr: null,
+      enabled: true,
+    },
+    fileExistsAndVerified: true,
+  });
+
+  assert.equal(hosted.available, true);
+  assert.equal(hosted.storageKind, 'server_storage');
+  assert.equal(hosted.downloadUrl, '/api/public/ios-release/file');
+  assert.equal(hosted.fileName, 'DABERHA-AI.ipa');
+  assert.equal(hosted.fileSizeFormatted, '3.00 MB');
+  assert.equal(hosted.sha256, VALID_SHA);
+});
+
 

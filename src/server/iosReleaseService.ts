@@ -8,7 +8,10 @@
  * with strict SSRF defense on every hop.
  */
 
+import crypto from 'crypto';
 import dns from 'dns/promises';
+import fs from 'fs/promises';
+import path from 'path';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { siteSettings } from '../db/schema.ts';
@@ -31,12 +34,97 @@ import {
   normalizeIosSigningMode,
   validateExternalIpaUrl,
   validateIosReleasePageUrl,
+  validateIpaBinaryBuffer,
   type IosSigningMode,
   type PublicIosReleasePayload,
   type StoredIosReleaseManifest,
 } from '../utils/iosReleaseLogic.ts';
 
+export const IOS_RELEASE_BLOB_SETTING_KEY = 'ios_app_release_blob_v1';
+const SAFE_STORED_IPA_FILENAME = 'daberha-ai-ios.ipa.bin';
+const MAX_DB_BLOB_BACKUP_BYTES = 25 * 1024 * 1024; // Persist DB backup cleanly for IPAs up to 25 MB
 const EXTERNAL_CHECK_CACHE_TTL_MS = 5 * 60_000;
+
+function getIosStorageDirectory(): string {
+  const configured = (process.env.APK_STORAGE_DIR || '').trim();
+  if (configured) {
+    return path.resolve(configured);
+  }
+  return path.resolve(process.cwd(), 'server-releases');
+}
+
+function resolveConfinedIpaPath(fileKey: string): string | null {
+  if (!fileKey || !/^[a-zA-Z0-9._-]+$/.test(fileKey)) {
+    return null;
+  }
+  const baseDir = getIosStorageDirectory();
+  const resolved = path.resolve(baseDir, fileKey);
+  if (!resolved.startsWith(`${baseDir}${path.sep}`)) {
+    return null;
+  }
+  return resolved;
+}
+
+async function computeFileSha256(filePath: string): Promise<string> {
+  const buf = await fs.readFile(filePath);
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+async function persistIpaBlobInDb(buffer: Buffer): Promise<boolean> {
+  if (buffer.byteLength > MAX_DB_BLOB_BACKUP_BYTES) {
+    return false;
+  }
+  try {
+    const b64 = buffer.toString('base64');
+    await db
+      .insert(siteSettings)
+      .values({
+        key: IOS_RELEASE_BLOB_SETTING_KEY,
+        value: b64,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          value: b64,
+          updatedAt: new Date(),
+        },
+      });
+    return true;
+  } catch (err) {
+    console.error('Failed to persist iOS IPA blob backup in DB:', err);
+    return false;
+  }
+}
+
+async function restoreIpaBlobFromDbIfMissing(targetPath: string): Promise<boolean> {
+  try {
+    const [row] = await db
+      .select()
+      .from(siteSettings)
+      .where(eq(siteSettings.key, IOS_RELEASE_BLOB_SETTING_KEY))
+      .limit(1);
+    if (!row?.value) return false;
+    const buf = Buffer.from(row.value, 'base64');
+    if (buf.byteLength < IOS_IPA_MIN_BYTES) return false;
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    const tmpPath = `${targetPath}.restore-${crypto.randomBytes(6).toString('hex')}`;
+    await fs.writeFile(tmpPath, buf);
+    await fs.rename(tmpPath, targetPath);
+    return true;
+  } catch (err) {
+    console.error('Failed to restore iOS IPA blob from DB:', err);
+    return false;
+  }
+}
+
+async function deleteIpaBlobFromDb(): Promise<void> {
+  try {
+    await db.delete(siteSettings).where(eq(siteSettings.key, IOS_RELEASE_BLOB_SETTING_KEY));
+  } catch {
+    // Non-fatal cleanup
+  }
+}
 
 interface ExternalIosCheckCacheEntry {
   url: string;
@@ -230,8 +318,14 @@ export async function loadIosReleaseManifest(): Promise<StoredIosReleaseManifest
     if (row?.value) {
       const parsed = JSON.parse(row.value) as Partial<StoredIosReleaseManifest>;
       if (parsed && typeof parsed === 'object' && parsed.storageKind) {
+        const storageKind =
+          parsed.storageKind === 'server_storage'
+            ? 'server_storage'
+            : parsed.storageKind === 'external_https'
+              ? 'external_https'
+              : 'none';
         return {
-          storageKind: parsed.storageKind === 'external_https' ? 'external_https' : 'none',
+          storageKind,
           signingMode: normalizeIosSigningMode(
             parsed.signingMode,
             `${parsed.fileName || ''} ${parsed.externalUrl || ''}`
@@ -247,6 +341,7 @@ export async function loadIosReleaseManifest(): Promise<StoredIosReleaseManifest
           updatedAtIso: String(parsed.updatedAtIso || new Date().toISOString()),
           minIosVersion: String(parsed.minIosVersion || IOS_DEFAULT_MIN_OS),
           externalUrl: parsed.externalUrl ? String(parsed.externalUrl) : null,
+          storedFileKey: parsed.storedFileKey ? String(parsed.storedFileKey) : null,
           releasePageUrl: parsed.releasePageUrl ? String(parsed.releasePageUrl) : null,
           changelog: sanitizeChangelogLines(parsed.changelog),
           changelogEn: sanitizeChangelogLines(parsed.changelogEn),
@@ -281,11 +376,77 @@ async function persistIosReleaseManifest(manifest: StoredIosReleaseManifest): Pr
     });
 }
 
+export async function resolveVerifiedServerIpaForDownload(): Promise<{
+  filePath: string;
+  downloadFileName: string;
+  fileSizeBytes: number;
+  sha256: string;
+} | null> {
+  const manifest = await loadIosReleaseManifest();
+  if (!manifest || !manifest.enabled || manifest.storageKind !== 'server_storage') {
+    return null;
+  }
+  const fileKey = manifest.storedFileKey || SAFE_STORED_IPA_FILENAME;
+  const resolved = resolveConfinedIpaPath(fileKey);
+  if (!resolved) {
+    return null;
+  }
+
+  let stat = await fs.stat(resolved).catch(() => null);
+  if (!stat || !stat.isFile() || stat.size < IOS_IPA_MIN_BYTES) {
+    const restored = await restoreIpaBlobFromDbIfMissing(resolved);
+    if (!restored) return null;
+    stat = await fs.stat(resolved).catch(() => null);
+  }
+  if (!stat || !stat.isFile() || stat.size < IOS_IPA_MIN_BYTES || stat.size > IOS_IPA_MAX_BYTES) {
+    return null;
+  }
+
+  const realSha = await computeFileSha256(resolved).catch(() => '');
+  const expectedSha = normalizeSha256Hex(manifest.sha256);
+  if (!realSha || (expectedSha && realSha !== expectedSha)) {
+    return null;
+  }
+
+  const safeDownloadName =
+    (manifest.fileName || 'DABERHA-AI.ipa')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .slice(0, 80) || 'DABERHA-AI.ipa';
+
+  return {
+    filePath: resolved,
+    downloadFileName: safeDownloadName.toLowerCase().endsWith('.ipa')
+      ? safeDownloadName
+      : `${safeDownloadName}.ipa`,
+    fileSizeBytes: stat.size,
+    sha256: realSha,
+  };
+}
+
 export async function getPublicIosReleaseStatus(
   forceRefresh = false
 ): Promise<PublicIosReleasePayload> {
   const manifest = await loadIosReleaseManifest();
-  if (!manifest || !manifest.enabled || manifest.storageKind !== 'external_https' || !manifest.externalUrl) {
+  if (!manifest || !manifest.enabled) {
+    return buildPublicIosReleasePayload({ manifest, fileExistsAndVerified: false });
+  }
+
+  if (manifest.storageKind === 'server_storage') {
+    const resolved = await resolveVerifiedServerIpaForDownload();
+    if (!resolved) {
+      return buildPublicIosReleasePayload({ manifest, fileExistsAndVerified: false });
+    }
+    return buildPublicIosReleasePayload({
+      manifest: {
+        ...manifest,
+        fileSizeBytes: resolved.fileSizeBytes,
+        sha256: resolved.sha256,
+      },
+      fileExistsAndVerified: true,
+    });
+  }
+
+  if (manifest.storageKind !== 'external_https' || !manifest.externalUrl) {
     return buildPublicIosReleasePayload({ manifest, fileExistsAndVerified: false });
   }
 
@@ -301,6 +462,76 @@ export async function getPublicIosReleaseStatus(
     },
     fileExistsAndVerified: live.verified && effectiveSize >= IOS_IPA_MIN_BYTES,
   });
+}
+
+export async function saveUploadedIpaRelease(params: {
+  buffer: Buffer;
+  originalFileName: string;
+  version: string;
+  buildNumber: number;
+  signingMode?: IosSigningMode;
+  minIosVersion?: string;
+  releasePageUrl?: string | null;
+  changelog?: string[] | string;
+  changelogEn?: string[] | string;
+  enabled: boolean;
+}): Promise<{ ok: boolean; errorAr?: string; publicStatus?: PublicIosReleasePayload }> {
+  if (!isValidAppVersion(params.version)) {
+    return { ok: false, errorAr: 'صيغة رقم إصدار iOS غير صالحة (مثال صحيح: 1.0.1).' };
+  }
+  if (!isValidIosBuildNumber(params.buildNumber)) {
+    return { ok: false, errorAr: 'رقم البناء (Build Number) يجب أن يكون عدداً صحيحاً موجباً.' };
+  }
+
+  const binaryCheck = validateIpaBinaryBuffer(params.buffer, params.originalFileName);
+  if (!binaryCheck.valid) {
+    return { ok: false, errorAr: binaryCheck.errorAr || 'ملف IPA غير صالح أو تالف.' };
+  }
+
+  const realSha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
+  const storageDir = getIosStorageDirectory();
+  await fs.mkdir(storageDir, { recursive: true });
+
+  const finalPath = resolveConfinedIpaPath(SAFE_STORED_IPA_FILENAME);
+  if (!finalPath) {
+    return { ok: false, errorAr: 'تعذّر تهيئة مسار التخزين المعزول لملف IPA.' };
+  }
+
+  const tmpPath = `${finalPath}.tmp-${crypto.randomBytes(6).toString('hex')}`;
+  await fs.writeFile(tmpPath, params.buffer);
+  await fs.rename(tmpPath, finalPath);
+
+  const persistedInDb = await persistIpaBlobInDb(params.buffer);
+  const resolvedSigningMode: IosSigningMode =
+    params.signingMode === 'signed' ? 'signed' : 'unsigned_ksign';
+
+  const manifest: StoredIosReleaseManifest = {
+    storageKind: 'server_storage',
+    signingMode: resolvedSigningMode,
+    version: params.version.trim(),
+    buildNumber: params.buildNumber,
+    bundleId: IOS_DEFAULT_BUNDLE_ID,
+    fileName: 'DABERHA-AI.ipa',
+    fileSizeBytes: params.buffer.byteLength,
+    sha256: realSha256,
+    updatedAtIso: new Date().toISOString(),
+    minIosVersion: (params.minIosVersion || IOS_DEFAULT_MIN_OS).trim().slice(0, 32),
+    externalUrl: null,
+    storedFileKey: SAFE_STORED_IPA_FILENAME,
+    releasePageUrl: validateIosReleasePageUrl(params.releasePageUrl),
+    changelog: sanitizeChangelogLines(params.changelog),
+    changelogEn: sanitizeChangelogLines(params.changelogEn),
+    verifiedAtIso: new Date().toISOString(),
+    verifiedSourceNoteAr: persistedInDb
+      ? 'تم فحص بنية حزمة IPA (ترويسة ZIP ووجود Payload/*.app/Info.plist)، وحفظ نسخة في تخزين الموقع وحساب بصمة SHA-256 الحقيقية تلقائياً.'
+      : 'تم فحص بنية حزمة IPA (ترويسة ZIP ووجود Payload/*.app/Info.plist) وحفظها في تخزين الموقع وحساب بصمة SHA-256 الحقيقية تلقائياً.',
+    enabled: params.enabled,
+  };
+
+  await persistIosReleaseManifest(manifest);
+  externalIosCheckCache = null;
+  const publicStatus = await getPublicIosReleaseStatus(false);
+  return { ok: true, publicStatus };
 }
 
 export async function saveExternalIosRelease(params: {
@@ -356,8 +587,6 @@ export async function saveExternalIosRelease(params: {
     params.signingMode,
     `${params.fileName || ''} ${urlCheck.normalizedUrl}`
   );
-  const defaultFileName =
-    resolvedSigningMode === 'unsigned_ksign' ? 'DABERHA-AI-unsigned.ipa' : 'DABERHA-AI.ipa';
 
   const manifest: StoredIosReleaseManifest = {
     storageKind: 'external_https',
@@ -365,12 +594,13 @@ export async function saveExternalIosRelease(params: {
     version: params.version.trim(),
     buildNumber: params.buildNumber,
     bundleId: IOS_DEFAULT_BUNDLE_ID,
-    fileName: (params.fileName || defaultFileName).trim().slice(0, 80) || defaultFileName,
+    fileName: (params.fileName || 'DABERHA-AI.ipa').trim().slice(0, 80) || 'DABERHA-AI.ipa',
     fileSizeBytes: resolvedSize,
     sha256: sha,
     updatedAtIso: new Date().toISOString(),
     minIosVersion: (params.minIosVersion || IOS_DEFAULT_MIN_OS).trim().slice(0, 32),
     externalUrl: urlCheck.normalizedUrl,
+    storedFileKey: null,
     releasePageUrl: validateIosReleasePageUrl(params.releasePageUrl),
     changelog: sanitizeChangelogLines(params.changelog),
     changelogEn: sanitizeChangelogLines(params.changelogEn),
@@ -385,9 +615,18 @@ export async function saveExternalIosRelease(params: {
 }
 
 export async function clearIosRelease(): Promise<void> {
+  const existing = await loadIosReleaseManifest();
+  if (existing?.storedFileKey) {
+    const resolved = resolveConfinedIpaPath(existing.storedFileKey);
+    if (resolved) {
+      await fs.unlink(resolved).catch(() => {});
+    }
+  }
+  await deleteIpaBlobFromDb();
   externalIosCheckCache = null;
   const emptyManifest: StoredIosReleaseManifest = {
     storageKind: 'none',
+    signingMode: 'unsigned_ksign',
     version: IOS_DEFAULT_VERSION,
     buildNumber: IOS_DEFAULT_BUILD_NUMBER,
     bundleId: IOS_DEFAULT_BUNDLE_ID,
@@ -397,6 +636,7 @@ export async function clearIosRelease(): Promise<void> {
     updatedAtIso: new Date().toISOString(),
     minIosVersion: IOS_DEFAULT_MIN_OS,
     externalUrl: null,
+    storedFileKey: null,
     releasePageUrl: null,
     changelog: [],
     changelogEn: [],

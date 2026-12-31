@@ -50,6 +50,15 @@ function getSafeExternalHttpsUrl(url: string | null | undefined): string | null 
   }
 }
 
+function getSafeIpaDownloadHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (trimmed === '/api/public/ios-release/file') {
+    return trimmed;
+  }
+  return getSafeExternalHttpsUrl(trimmed);
+}
+
 export function IosReleaseSection({ onNavigate }: IosReleaseSectionProps) {
   const { dictionaryCode, dir } = useI18n();
   const isArabic = dictionaryCode === 'ar';
@@ -106,7 +115,7 @@ export function IosReleaseSection({ onNavigate }: IosReleaseSectionProps) {
     void fetchIosStatus(false);
   }, [fetchIosStatus]);
 
-  const safeIpaHref = release?.available ? getSafeExternalHttpsUrl(release.downloadUrl) : null;
+  const safeIpaHref = release?.available ? getSafeIpaDownloadHref(release.downloadUrl) : null;
   const safeReleasePageHref = getSafeExternalHttpsUrl(release?.releasePageUrl);
   const isReady = Boolean(release?.available && safeIpaHref && release.sha256 && release.fileSizeFormatted);
   const isUnsignedKSign = (release?.signingMode || 'unsigned_ksign') === 'unsigned_ksign';
@@ -115,8 +124,7 @@ export function IosReleaseSection({ onNavigate }: IosReleaseSectionProps) {
   const displayBuild = release?.buildNumber || release?.targetBuildNumber || 2;
   const displayBundleId = release?.bundleId || 'ai.daberha.ios';
   const displayMinIos = release?.minIosVersion || 'iOS 15.0+';
-  const displayFileName =
-    release?.fileName || (isUnsignedKSign ? 'DABERHA-AI-unsigned.ipa' : 'DABERHA-AI.ipa');
+  const displayFileName = release?.fileName || 'DABERHA-AI.ipa';
   const exactBytesLabel =
     release?.fileSizeBytes && release.fileSizeBytes > 0
       ? `${release.fileSizeBytes.toLocaleString('en-US')} bytes`

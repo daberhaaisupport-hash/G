@@ -21,10 +21,10 @@ export const IOS_DEFAULT_VERSION = '1.0.1';
 export const IOS_DEFAULT_BUILD_NUMBER = 2;
 export const IOS_DEFAULT_MIN_OS = 'iOS 15.0+';
 
-export const IOS_IPA_MIN_BYTES = 10 * 1024; // 10 KB realistic lower bound for a signed IPA
-export const IOS_IPA_MAX_BYTES = 350 * 1024 * 1024; // 350 MB upper safety bound
+export const IOS_IPA_MIN_BYTES = 10 * 1024; // 10 KB realistic lower bound for an IPA
+export const IOS_IPA_MAX_BYTES = 250 * 1024 * 1024; // 250 MB upper safety bound
 
-export type IosStorageKind = 'none' | 'external_https';
+export type IosStorageKind = 'none' | 'server_storage' | 'external_https';
 export type IosSigningMode = 'unsigned_ksign' | 'signed';
 
 export interface StoredIosReleaseManifest {
@@ -39,6 +39,7 @@ export interface StoredIosReleaseManifest {
   updatedAtIso: string;
   minIosVersion: string;
   externalUrl: string | null;
+  storedFileKey?: string | null;
   releasePageUrl: string | null;
   changelog: string[];
   changelogEn: string[];
@@ -50,6 +51,7 @@ export interface StoredIosReleaseManifest {
 export interface PublicIosReleasePayload {
   available: boolean;
   status: 'ready' | 'awaiting_signed_ipa';
+  storageKind: IosStorageKind;
   signingMode: IosSigningMode;
   statusMessageAr: string;
   statusMessageEn: string;
@@ -91,6 +93,83 @@ export function normalizeIosSigningMode(
     return 'unsigned_ksign';
   }
   return 'signed';
+}
+
+/**
+ * Validates an uploaded iOS IPA binary buffer:
+ * - Requires .ipa extension and realistic file size bounds
+ * - Requires ZIP Local File Header (PK\x03\x04) and End-of-Central-Directory (PK\x05\x06)
+ * - Requires Payload/ and .app/Info.plist entries inside the archive
+ * Rejects corrupted, truncated, empty, or non-IPA files.
+ */
+export function validateIpaBinaryBuffer(
+  buffer: Uint8Array,
+  originalFileName: string
+): { valid: boolean; errorAr: string | null } {
+  const cleanName = (originalFileName || '').trim().toLowerCase();
+  if (!cleanName.endsWith('.ipa')) {
+    return { valid: false, errorAr: 'يُسمح فقط برفع ملفات تطبيقات iOS بصيغة .ipa.' };
+  }
+  if (!buffer || buffer.byteLength < IOS_IPA_MIN_BYTES) {
+    return {
+      valid: false,
+      errorAr: 'حجم ملف IPA صغير جداً ولا يمثل حزمة تطبيق iOS حقيقية ومكتملة.',
+    };
+  }
+  if (buffer.byteLength > IOS_IPA_MAX_BYTES) {
+    return {
+      valid: false,
+      errorAr: 'حجم ملف IPA يتجاوز الحد الأقصى المسموح به (250 MB).',
+    };
+  }
+
+  // Verify ZIP Local File Header signature: PK\x03\x04
+  if (
+    buffer[0] !== 0x50 ||
+    buffer[1] !== 0x4b ||
+    buffer[2] !== 0x03 ||
+    buffer[3] !== 0x04
+  ) {
+    return {
+      valid: false,
+      errorAr: 'الملف المرفوع ليس أرشيف IPA صالحاً (ترويسة ZIP مفقودة أو تالفة).',
+    };
+  }
+
+  // Verify ZIP End of Central Directory (PK\x05\x06) in tail 66KB (detects truncated/corrupt uploads)
+  const tailStart = Math.max(0, buffer.byteLength - 66_000);
+  let hasEocd = false;
+  for (let i = buffer.byteLength - 22; i >= tailStart; i -= 1) {
+    if (
+      buffer[i] === 0x50 &&
+      buffer[i + 1] === 0x4b &&
+      buffer[i + 2] === 0x05 &&
+      buffer[i + 3] === 0x06
+    ) {
+      hasEocd = true;
+      break;
+    }
+  }
+  if (!hasEocd) {
+    return {
+      valid: false,
+      errorAr: 'أرشيف IPA غير مكتمل أو تالف (سجل نهاية ZIP غير موجود).',
+    };
+  }
+
+  // Verify Payload/ and .app/Info.plist entries exist in the IPA archive
+  const latin1 = Buffer.from(buffer).toString('latin1');
+  const hasPayloadApp = /Payload\/[^/\x00-\x1f]+\.app\//.test(latin1);
+  const hasInfoPlist = /Payload\/[^/\x00-\x1f]+\.app\/Info\.plist/.test(latin1);
+  if (!hasPayloadApp || !hasInfoPlist) {
+    return {
+      valid: false,
+      errorAr:
+        'حزمة IPA غير مكتملة: يجب أن تحتوي على مجلد Payload/*.app وملف Info.plist داخل الأرشيف.',
+    };
+  }
+
+  return { valid: true, errorAr: null };
 }
 
 /**
@@ -198,21 +277,21 @@ export function buildPublicIosReleasePayload(params: {
       )
     : 'unsigned_ksign';
 
-  const defaultFileName =
-    resolvedSigningMode === 'unsigned_ksign' ? 'DABERHA-AI-unsigned.ipa' : 'DABERHA-AI.ipa';
+  const defaultFileName = 'DABERHA-AI.ipa';
 
   const awaitingPayload: PublicIosReleasePayload = {
     available: false,
     status: 'awaiting_signed_ipa',
+    storageKind: 'none',
     signingMode: resolvedSigningMode,
     statusMessageAr:
       resolvedSigningMode === 'unsigned_ksign'
-        ? 'بانتظار رفع حزمة IPA غير الموقّعة عبر GitHub Actions (macOS 15) للتوقيع لاحقاً عبر KSign'
-        : 'بانتظار نشر ملف IPA الموقّع عبر GitHub Actions (macOS 15)',
+        ? 'بانتظار بناء ورفع حزمة DABERHA-AI.ipa غير الموقّعة (تتطلب التوقيع لاحقاً عبر KSign)'
+        : 'بانتظار نشر ملف IPA الموقّع عبر GitHub Actions',
     statusMessageEn:
       resolvedSigningMode === 'unsigned_ksign'
-        ? 'Awaiting Unsigned IPA build from GitHub Actions (macOS 15) — requires KSign signing'
-        : 'Awaiting signed IPA publication from GitHub Actions (macOS 15)',
+        ? 'Awaiting Unsigned DABERHA-AI.ipa build & upload — requires KSign signing before install'
+        : 'Awaiting signed IPA publication from GitHub Actions',
     appName: IOS_DEFAULT_APP_NAME,
     bundleId,
     targetVersion,
@@ -234,12 +313,12 @@ export function buildPublicIosReleasePayload(params: {
     verifiedAtIso: null,
     integrityNoteAr:
       resolvedSigningMode === 'unsigned_ksign'
-        ? 'لا نعرض أي رابط IPA غير حقيقي أو حجم تقديري. فور إتمام بناء DABERHA-AI-unsigned.ipa على GitHub Actions (macOS 15) ورفعه إلى GitHub Release وربطه هنا، يُفعّل زر التنزيل مع الحجم الحقيقي وبصمة SHA-256. ملاحظة: الحزمة غير موقّعة ولا تُثبّت مباشرة من Safari، وتحتاج توقيعاً لاحقاً عبر KSign.'
-        : 'لا نعرض أي رابط IPA غير حقيقي أو حجم تقديري. فور إتمام التوقيع والنشر على GitHub Release وتوثيق الرابط هنا، يُفعّل زر التنزيل المباشر مع الحجم الحقيقي وبصمة SHA-256 تلقائياً.',
+        ? 'لا نعرض أي رابط IPA غير حقيقي أو حجم تقديري. فور إتمام بناء DABERHA-AI.ipa على macOS ورفعه إلى تخزين الموقع أو GitHub Release، يُفعّل زر التنزيل المباشر مع الحجم الحقيقي وبصمة SHA-256. ملاحظة: الحزمة غير موقّعة ولا تُثبّت مباشرة من Safari، وتحتاج توقيعاً لاحقاً عبر KSign أو أداة توقيع متوافقة.'
+        : 'لا نعرض أي رابط IPA غير حقيقي أو حجم تقديري. فور إتمام التوقيع والنشر وتوثيق الرابط هنا، يُفعّل زر التنزيل المباشر مع الحجم الحقيقي وبصمة SHA-256 تلقائياً.',
     integrityNoteEn:
       resolvedSigningMode === 'unsigned_ksign'
-        ? 'We never display placeholder IPA links, estimated sizes, or fake checksums. Once DABERHA-AI-unsigned.ipa is built on GitHub Actions (macOS 15), published to GitHub Release, and linked, download activates with verified size and SHA-256. Note: this IPA is unsigned, not directly installable from Safari, and requires subsequent signing via KSign.'
-        : 'We never display placeholder IPA links, estimated sizes, or fake checksums. As soon as the signed IPA is published to GitHub Release and linked, direct download with verified size and SHA-256 activates automatically.',
+        ? 'We never display placeholder IPA links, estimated sizes, or fake checksums. Once DABERHA-AI.ipa is built on macOS and uploaded to website storage or linked via GitHub Release, direct download activates with verified size and SHA-256. Note: this IPA is unsigned, not directly installable from Safari, and requires subsequent signing via KSign or another compatible signing method.'
+        : 'We never display placeholder IPA links, estimated sizes, or fake checksums. As soon as the signed IPA is published and linked, direct download with verified size and SHA-256 activates automatically.',
   };
 
   if (!manifest || !manifest.enabled || !fileExistsAndVerified) {
@@ -257,12 +336,17 @@ export function buildPublicIosReleasePayload(params: {
     return awaitingPayload;
   }
 
-  if (manifest.storageKind !== 'external_https' || !manifest.externalUrl) {
-    return awaitingPayload;
+  let resolvedDownloadUrl: string | null = null;
+  if (manifest.storageKind === 'server_storage') {
+    resolvedDownloadUrl = '/api/public/ios-release/file';
+  } else if (manifest.storageKind === 'external_https' && manifest.externalUrl) {
+    const urlCheck = validateExternalIpaUrl(manifest.externalUrl);
+    if (urlCheck.valid && urlCheck.normalizedUrl) {
+      resolvedDownloadUrl = urlCheck.normalizedUrl;
+    }
   }
 
-  const urlCheck = validateExternalIpaUrl(manifest.externalUrl);
-  if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+  if (!resolvedDownloadUrl) {
     return awaitingPayload;
   }
 
@@ -271,12 +355,13 @@ export function buildPublicIosReleasePayload(params: {
   return {
     available: true,
     status: 'ready',
+    storageKind: manifest.storageKind,
     signingMode: resolvedSigningMode,
     statusMessageAr: isUnsigned
-      ? 'حزمة IPA غير موقّعة متاحة للتنزيل — تتطلب التوقيع لاحقاً عبر KSign'
+      ? 'حزمة DABERHA-AI.ipa غير الموقّعة متاحة للتنزيل — تتطلب التوقيع لاحقاً عبر KSign'
       : 'الإصدار الرسمي الموقّع متاح للتنزيل المباشر',
     statusMessageEn: isUnsigned
-      ? 'Unsigned IPA available for download — requires signing via KSign'
+      ? 'Unsigned DABERHA-AI.ipa ready for download — requires signing via KSign'
       : 'Verified signed iOS release ready for direct download',
     appName: IOS_DEFAULT_APP_NAME,
     bundleId,
@@ -290,7 +375,7 @@ export function buildPublicIosReleasePayload(params: {
     updatedAtIso: manifest.updatedAtIso || null,
     sha256: sha,
     minIosVersion,
-    downloadUrl: urlCheck.normalizedUrl,
+    downloadUrl: resolvedDownloadUrl,
     releasePageUrl,
     changelog: manifest.changelog?.length ? sanitizeChangelogLines(manifest.changelog) : defaultChangelogAr,
     changelogEn: manifest.changelogEn?.length
@@ -298,11 +383,11 @@ export function buildPublicIosReleasePayload(params: {
       : defaultChangelogEn,
     verifiedAtIso: manifest.verifiedAtIso || null,
     integrityNoteAr: isUnsigned
-      ? 'تنبيه مهم: هذه حزمة IPA غير موقّعة (Unsigned IPA) وليست موقّعة بشهادة Apple ولا تُثبّت مباشرة من Safari. يجب توقيعها لاحقاً عبر KSign قبل التثبيت على iPhone أو iPad.'
+      ? 'تنبيه مهم: هذه حزمة IPA غير موقّعة (Unsigned IPA) وليست موقّعة بشهادة Apple ولا تُثبّت مباشرة من Safari. يجب توقيعها لاحقاً عبر KSign أو أداة توقيع متوافقة قبل التثبيت على iPhone أو iPad.'
       : manifest.verifiedSourceNoteAr ||
-        'تم التحقق الحقيقي من رابط تنزيل IPA المباشر (HTTPS) وحجمه وبصمة SHA-256 من الخادم.',
+        'تم التحقق الحقيقي من ملف IPA وحجمه وبصمة SHA-256 من الخادم.',
     integrityNoteEn: isUnsigned
-      ? 'Important: This is an Unsigned IPA — it is NOT Apple-signed and cannot be installed directly from Safari. Sign it using KSign before installing on iPhone or iPad.'
-      : 'Direct HTTPS IPA download reachability, real byte size, and SHA-256 checksum are verified server-side.',
+      ? 'Important: This is an Unsigned IPA — it is NOT Apple-signed and cannot be installed directly from Safari. Sign it using KSign or another compatible signing method before installing on iPhone or iPad.'
+      : 'Direct IPA availability, real byte size, and SHA-256 checksum are verified server-side.',
   };
 }
