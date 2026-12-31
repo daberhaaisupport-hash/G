@@ -40,11 +40,6 @@
                                             <constraint firstAttribute="width" constant="56" id="accent-width"/>
                                             <constraint firstAttribute="height" constant="3" id="accent-height"/>
                                         </constraints>
-                                        <userDefinedRuntimeAttributes>
-                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
-                                                <real key="value" value="1.5"/>
-                                            </userDefinedRuntimeAttribute>
-                                        </userDefinedRuntimeAttributes>
                                     </view>
                                 </subviews>
                             </stackView>
